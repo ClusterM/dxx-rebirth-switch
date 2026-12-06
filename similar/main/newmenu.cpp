@@ -1588,6 +1588,24 @@ static void newmenu_create_structure(newmenu_layout &menu, const grs_font &cv_fo
 				menu.scroll_offset = static_cast<int>(menu.items.size()) - menu.max_on_menu;
 		}
 	}
+	menu.border_y = BORDERY;
+	if (menu.preferred_preview_height)
+	{
+		// Keep the title and slots visible by reducing padding and the preview as needed.
+		auto &preview = menu.items.front();
+		const int preferred_height = fspacy(menu.preferred_preview_height);
+		const int gap = fspacy(4);
+		const int body_height = static_cast<int>(iterative_layout_max_height) - preview.h + gap;
+		const int available_height = canvas.cv_bitmap.bm_h - body_height;
+		menu.border_y = std::clamp((available_height - preferred_height) / 2, menu.border_y / 2, menu.border_y);
+		menu.border_y = std::min(menu.border_y, std::max(0, available_height / 2));
+		const int preview_height = std::clamp(available_height - 2 * menu.border_y, 0, preferred_height);
+		const int offset = preview_height + gap - preview.h;
+		for (auto &item : std::ranges::subrange(std::next(menu.items.begin()), menu.items.end()))
+			item.y += offset;
+		preview.h = preview_height;
+		iterative_layout_max_height = body_height + preview_height;
+	}
 	menu.h = iterative_layout_max_height;
 
 	int right_offset{0};
@@ -1610,7 +1628,7 @@ static void newmenu_create_structure(newmenu_layout &menu, const grs_font &cv_fo
 
 	// Find min point of menu border
 	menu.w += BORDERX*2;
-	menu.h += BORDERY*2;
+	menu.h += menu.border_y * 2;
 
 	menu.x = (canvas.cv_bitmap.bm_w - menu.w) / 2;
 	menu.y = (canvas.cv_bitmap.bm_h - menu.h) / 2;
@@ -1632,7 +1650,7 @@ static void newmenu_create_structure(newmenu_layout &menu, const grs_font &cv_fo
 	range_for (auto &i, menu.items)
 	{
 		i.x = BORDERX + twidth + right_offset;
-		i.y += BORDERY;
+		i.y += menu.border_y;
 		if (i.type == nm_type::radio)
 		{
 			// find first marked one
@@ -1685,7 +1703,7 @@ static window_event_result newmenu_draw(newmenu *menu)
 	}
 	}
 
-	ty = BORDERY;
+	ty = menu->border_y;
 
 	if (const auto title = menu->title)
 	{

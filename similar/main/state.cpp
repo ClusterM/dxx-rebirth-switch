@@ -245,30 +245,37 @@ std::unique_ptr<savegame_chooser_newmenu> savegame_chooser_newmenu::create(menu_
 
 savegame_chooser_newmenu::savegame_chooser_newmenu(menu_subtitle subtitle, grs_canvas &src, d_game_unique_state::savegame_description *const savegame_description, d_game_unique_state::savegame_file_path &savegame_file_path) :
 	savegame_newmenu_items(savegame_description, savegame_file_path, savegame_description ? reinterpret_cast<savegame_newmenu_items::imenu_description_buffers_array *>(this + 1) : nullptr),
-	newmenu(menu_title{nullptr}, subtitle, menu_filename{nullptr}, tiny_mode_flag::normal, tab_processing_flag::ignore, adjusted_citem::create(unchecked_partial_range(m, get_count_valid_menuitem_entries(savegame_description)), decorative_item_count), src)
+	newmenu(menu_title{nullptr}, subtitle, menu_filename{nullptr}, tiny_mode_flag::normal, tab_processing_flag::ignore, adjusted_citem::create(unchecked_partial_range(m, get_count_valid_menuitem_entries(savegame_description)), decorative_item_count), src, draw_box_flag::menu_background, THUMBNAIL_H)
 {
 }
 
 void savegame_chooser_newmenu::draw_handler(grs_canvas &canvas, const grs_bitmap &bmp)
 {
-	const auto &&fspacx = FSPACX();
-	const auto &&fspacy = FSPACY();
+	const auto &preview = m.front();
+	if (preview.h <= 0)
+		return;
+	const int width = static_cast<int>(FSPACX(THUMBNAIL_W) * preview.h / FSPACY(THUMBNAIL_H));
+	if (width <= 0)
+		return;
 #if DXX_USE_OGL
-	auto temp_canv = gr_create_canvas(THUMBNAIL_W * 2, THUMBNAIL_H * 24 / 10);
+	const int scaled_width = THUMBNAIL_W * 2;
+	const int scaled_height = THUMBNAIL_H * 24 / 10;
 #else
-	auto temp_canv = gr_create_canvas(fspacx(THUMBNAIL_W), fspacy(THUMBNAIL_H));
+	const int scaled_width = width;
+	const int scaled_height = preview.h;
 #endif
+	auto temp_canv = gr_create_canvas(scaled_width, scaled_height);
 	const std::array<grs_point, 3> vertbuf{{
 		{0, 0},
 		{0, 0},
-		{i2f(THUMBNAIL_W * 2), i2f(THUMBNAIL_H * 24 / 10)}
+		{i2f(scaled_width), i2f(scaled_height)}
 	}};
 	scale_bitmap(bmp, vertbuf, 0, temp_canv->cv_bitmap);
-	const auto bx = (canvas.cv_bitmap.bm_w / 2) - fspacx(THUMBNAIL_W / 2);
+	const auto bx = (canvas.cv_bitmap.bm_w - width) / 2;
 #if DXX_USE_OGL
-	ogl_ubitmapm_cs(canvas, bx, m[0].y - fspacy(3), fspacx(THUMBNAIL_W), fspacy(THUMBNAIL_H), temp_canv->cv_bitmap, ogl_colors::white);
+	ogl_ubitmapm_cs(canvas, bx, preview.y, width, preview.h, temp_canv->cv_bitmap, ogl_colors::white);
 #else
-	gr_bitmap(canvas, bx, m[0].y - 3, temp_canv->cv_bitmap);
+	gr_bitmap(canvas, bx, preview.y, temp_canv->cv_bitmap);
 #endif
 }
 
@@ -1049,7 +1056,7 @@ savegame_newmenu_items::savegame_newmenu_items(d_game_unique_state::savegame_des
 	}
 	if (!savegame_description && nsaves < 1)
 		throw error_no_saves_found();
-	nm_set_item_text(m[0], "\n\n\n\n");
+	nm_set_item_text(m[0], "");
 }
 
 }
