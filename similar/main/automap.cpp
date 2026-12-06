@@ -1202,6 +1202,11 @@ static window_event_result automap_key_command(const d_event &event, automap &am
 
 static window_event_result automap_process_input(const d_event &event, automap &am)
 {
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+	if (switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_B) &&
+		!kconfig_joystick_button_moves(SDL_CONTROLLER_BUTTON_B))
+		return window_event_result::close;
+#endif
 	kconfig_read_controls(am.controls, event, 1);
 
 	if (!am.controls.state.automap && am.leave_mode == 1)
