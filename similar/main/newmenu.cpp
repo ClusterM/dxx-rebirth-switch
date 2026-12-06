@@ -125,14 +125,20 @@ void switch_draw_keyboard_hint(const window *const owner)
 		return;
 	constexpr char text[] = "Press + to open on-screen keyboard";
 	auto &canvas = grd_curscreen->sc_canvas;
-	const auto &font = *GAME_FONT;
-	const auto size = gr_get_string_size(font, text);
-	const int padding = FSPACY(3);
-	const int x = (SWIDTH - size.width) / 2;
-	const int y = SHEIGHT - size.height - FSPACY(18);
-	gr_rect(canvas, x - padding, y - padding, x + size.width + padding, y + size.height + padding, BM_XRGB(0, 0, 0));
+	const auto screen_width = canvas.cv_bitmap.bm_w;
+	const int padding_x = FSPACX(5);
+	const int padding_y = FSPACY(3);
+	const auto *font = MEDIUM1_FONT.get();
+	auto size = gr_get_string_size(*font, text);
+	if (std::cmp_greater_equal(size.width + 2 * padding_x, screen_width))
+	{
+		font = GAME_FONT.get();
+		size = gr_get_string_size(*font, text);
+	}
+	const int x = (screen_width - static_cast<int>(size.width)) / 2;
+	gr_rect(canvas, x - padding_x, 0, x + size.width + padding_x, size.height + 2 * padding_y, BM_XRGB(0, 0, 0));
 	gr_set_fontcolor(canvas, BM_XRGB(29, 29, 29), TRANSPARENCY_COLOR);
-	gr_string(canvas, font, 0x8000, y, text);
+	gr_string(canvas, *font, x, padding_y, text, size.width, size.height);
 }
 #endif
 
