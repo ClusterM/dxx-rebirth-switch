@@ -53,6 +53,15 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "vers_id.h"
 #include "timer.h"
 #include "args.h"
+#include "switch-keyboard.h"
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+#include <algorithm>
+#include <charconv>
+extern "C" {
+#include <switch/applets/swkbd.h>
+}
+#include "console.h"
+#endif
 #if DXX_BUILD_DESCENT == 2
 #include "gamepal.h"
 #endif
@@ -69,6 +78,63 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #define MAX_TEXT_WIDTH FSPACX(120) // How many pixels wide a input box can be
 
 namespace dcx {
+
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+std::optional<std::string> switch_keyboard_edit(const char *const initial, const unsigned max_length, const bool digits_only)
+{
+	const auto invalid_char = [digits_only](const unsigned char c) {
+		return digits_only ? c < '0' || c > '9' : c < ' ' || c > '~';
+	};
+	// Allow four bytes per character in the applet's UTF-8 response.
+	std::string result(max_length * 4u + 1u, '\0');
+	std::string seed(initial);
+	std::erase_if(seed, invalid_char);
+	seed.resize(std::min<std::size_t>(seed.size(), max_length));
+
+	SwkbdConfig config{};
+	if (const auto rc = swkbdCreate(&config, 0); R_FAILED(rc))
+	{
+		con_printf(CON_NORMAL, "Switch keyboard: create failed (0x%x)", rc);
+		return std::nullopt;
+	}
+	swkbdConfigMakePresetDefault(&config);
+	swkbdConfigSetType(&config, digits_only ? SwkbdType_NumPad : SwkbdType_QWERTY);
+	swkbdConfigSetReturnButtonFlag(&config, 0);
+	swkbdConfigSetStringLenMax(&config, max_length);
+	swkbdConfigSetInitialText(&config, seed.c_str());
+	const pause_game_world_time pause;
+	const auto rc = swkbdShow(&config, result.data(), result.size());
+	swkbdClose(&config);
+
+	game_flush_inputs(Controls);
+	if (R_FAILED(rc))
+	{
+		con_printf(CON_DEBUG, "Switch keyboard: closed without input (0x%x)", rc);
+		return std::nullopt;
+	}
+
+	result.resize(std::strlen(result.c_str()));
+	std::erase_if(result, invalid_char);
+	result.resize(std::min<std::size_t>(result.size(), max_length));
+	return result;
+}
+
+void switch_draw_keyboard_hint(const window *const owner)
+{
+	if (!num_controllers || window_get_front() != owner)
+		return;
+	constexpr char text[] = "Press + to open on-screen keyboard";
+	auto &canvas = grd_curscreen->sc_canvas;
+	const auto &font = *GAME_FONT;
+	const auto size = gr_get_string_size(font, text);
+	const int padding = FSPACY(3);
+	const int x = (SWIDTH - size.width) / 2;
+	const int y = SHEIGHT - size.height - FSPACY(18);
+	gr_rect(canvas, x - padding, y - padding, x + size.width + padding, y + size.height + padding, BM_XRGB(0, 0, 0));
+	gr_set_fontcolor(canvas, BM_XRGB(29, 29, 29), TRANSPARENCY_COLOR);
+	gr_string(canvas, font, 0x8000, y, text);
+}
+#endif
 
 namespace {
 
@@ -538,6 +604,57 @@ static bool char_allowed(char c, const char *const allowed_chars)
 {
 	return !char_disallowed(c, allowed_chars);
 }
+
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+static bool switch_menu_can_edit(newmenu_item &item)
+{
+	return item.type == nm_type::input || (item.type == nm_type::input_menu && item.imenu().group) ||
+		item.type == nm_type::number || (item.type == nm_type::slider && item.slider().switch_level_input);
+}
+
+static window_event_result switch_edit_menu_item(newmenu &menu, newmenu_item &item)
+{
+	if (const auto input = item.input_or_menu())
+	{
+		const auto allowed_chars = input->allowed_chars;
+		const bool digits_only = allowed_chars && !std::strcmp(allowed_chars, "09");
+		auto result = switch_keyboard_edit(item.text, input->text_len, digits_only);
+		if (!result)
+			return window_event_result::handled;
+		std::size_t length = 0;
+		for (auto c : *result)
+		{
+			if (char_allowed(c, allowed_chars) || (c == ' ' && char_allowed(c = '_', allowed_chars)))
+				item.text[length++] = c;
+		}
+		item.text[length] = 0;
+		item.value = length;
+		if (item.type == nm_type::input_menu)
+			return window_event_result::handled;
+	}
+	else
+	{
+		const auto number = item.number_or_slider();
+		const int bias = item.type == nm_type::slider ? 1 : 0;
+		const auto initial = std::to_string(item.value + bias);
+		const auto limit = std::to_string(number->max_value + bias).size();
+		const auto result = switch_keyboard_edit(initial.c_str(), limit, true);
+		if (!result)
+			return window_event_result::handled;
+		int value;
+		const auto end = result->data() + result->size();
+		const auto parsed = std::from_chars(result->data(), end, value);
+		if (parsed.ec != std::errc{} || parsed.ptr != end || value < number->min_value + bias || value > number->max_value + bias)
+		{
+			nm_messagebox(menu_title{nullptr}, {TXT_OK}, "Enter a number from %d to %d.", number->min_value + bias, number->max_value + bias);
+			return window_event_result::handled;
+		}
+		item.value = value - bias;
+	}
+	menu.event_handler(d_change_event{menu.citem});
+	return window_event_result::handled;
+}
+#endif
 
 static void strip_end_whitespace( char * text )
 {
@@ -1097,6 +1214,11 @@ static window_event_result newmenu_key_command(const d_event &event, newmenu *co
 	old_choice = menu->citem;
 	auto &citem = *std::next(menu->items.begin(), menu->citem);
 
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+	const bool from_controller = event_key_get_source(event) == d_event::source::joystick;
+	if (from_controller && k == KEY_ENTER && old_choice >= 0 && (citem.type == nm_type::check || citem.type == nm_type::radio))
+		k = KEY_SPACEBAR;
+#endif
 	switch( k )	{
 		case KEY_HOME:
 		case KEY_PAD7:
@@ -1221,7 +1343,12 @@ static window_event_result newmenu_key_command(const d_event &event, newmenu *co
 		// Alerting callback of every keypress for NM_TYPE_INPUT. Alternatively, just respond to event_type::newmenu_selected
 		if ((citem.type == nm_type::input || (citem.type == nm_type::input_menu && citem.imenu().group == 1)) && old_choice == menu->citem)
 		{
-			if ( k==KEY_LEFT || k==KEY_BACKSP || k==KEY_PAD4 )	{
+			if ((k == KEY_LEFT || k == KEY_BACKSP || k == KEY_PAD4)
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+				&& !from_controller
+#endif
+				)
+			{
 				if (citem.value == -1) citem.value = strlen(citem.text);
 				if (citem.value > 0)
 					citem.value--;
@@ -1233,7 +1360,11 @@ static window_event_result newmenu_key_command(const d_event &event, newmenu *co
 			}
 			else if (const auto im = citem.input_or_menu(); (citem.value >= 0 && std::cmp_less(citem.value, im->text_len)) || citem.value == -1)
 			{
-				auto ascii = key_ascii();
+				auto ascii =
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+					from_controller ? 255 :
+#endif
+					key_ascii();
 				if (ascii < 255)
 				{
 					if (citem.value == -1) {
@@ -1253,7 +1384,11 @@ static window_event_result newmenu_key_command(const d_event &event, newmenu *co
 		}
 		else if (citem.type != nm_type::input && citem.type != nm_type::input_menu)
 		{
-			auto ascii = key_ascii();
+			auto ascii =
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+				from_controller ? 255 :
+#endif
+				key_ascii();
 			if (ascii < 255 ) {
 				int choice1 = menu->citem;
 				ascii = toupper(ascii);
@@ -1614,6 +1749,10 @@ static window_event_result newmenu_draw(newmenu *menu)
 	}
 	menu->event_handler(d_event{event_type::newmenu_draw});
 
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+	if (menu->citem >= 0 && switch_menu_can_edit(menu->items[menu->citem]))
+		switch_draw_keyboard_hint(menu);
+#endif
 #if DXX_USE_STEREOSCOPIC_RENDER
 	if (VR_stereo != StereoFormat::None)
 		stereo_viewport_copy(scrn_canvas, menu->x, menu->y, menu->w, menu->h);
@@ -1637,6 +1776,18 @@ void newmenu_layout::create_structure()
 
 window_event_result newmenu::event_handler(const d_event &event)
 {
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+	if (switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_START))
+	{
+		if (citem >= 0 && window_get_front() == this)
+		{
+			auto &item = items[citem];
+			if (switch_menu_can_edit(item))
+				return switch_edit_menu_item(*this, item);
+		}
+		return window_event_result::handled;
+	}
+#endif
 #if DXX_MAX_BUTTONS_PER_JOYSTICK
 	if (joy_translate_menu_key(event))
 		return window_event_result::handled;

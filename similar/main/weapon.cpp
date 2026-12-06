@@ -44,6 +44,8 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "object.h"
 #include "segment.h"
 #include "newmenu.h"
+#include "joy.h"
+#include "key.h"
 #include "playsave.h"
 #include "physfs-serial.h"
 #include "vclip.h"
@@ -266,7 +268,11 @@ struct weapon_reorder_menu : weapon_reorder_menu_items<cycle_weapon_state>, reor
 {
 	using weapon_reorder_menu_items<cycle_weapon_state>::menu_items;
 	weapon_reorder_menu(grs_canvas &src) :
-		reorder_newmenu(menu_title{cycle_weapon_state::reorder_title}, menu_subtitle{"Shift+Up/Down arrow to move item"}, menu_filename{nullptr}, tiny_mode_flag::normal, tab_processing_flag::ignore, adjusted_citem::create(menu_items, 0), src)
+		reorder_newmenu(menu_title{cycle_weapon_state::reorder_title}, menu_subtitle{
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+			num_controllers ? "Hold X + D-pad: move weapon\nUp/Down: one row, Left/Right: first/last" :
+#endif
+			"Shift+Up/Down arrow to move item"}, menu_filename{nullptr}, tiny_mode_flag::normal, tab_processing_flag::ignore, adjusted_citem::create(menu_items, 0), src)
 	{
 	}
 	virtual window_event_result event_handler(const d_event &event) override;
@@ -286,6 +292,19 @@ weapon_reorder_menu_items<cycle_weapon_state>::weapon_reorder_menu_items()
 template <typename cycle_weapon_state>
 window_event_result weapon_reorder_menu<cycle_weapon_state>::event_handler(const d_event &event)
 {
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+	if (event.type == event_type::joystick_button_down && switch_controller_reordering())
+	{
+		switch (event_joystick_get_button(event))
+		{
+			case SDL_CONTROLLER_BUTTON_X: return window_event_result::handled;
+			case SDL_CONTROLLER_BUTTON_DPAD_UP: return event_keycommand_send(KEY_SHIFTED + KEY_UP);
+			case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return event_keycommand_send(KEY_SHIFTED + KEY_DOWN);
+			case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return event_keycommand_send(KEY_SHIFTED + KEY_PAGEUP);
+			case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return event_keycommand_send(KEY_SHIFTED + KEY_PAGEDOWN);
+		}
+	}
+#endif
 	switch(event.type)
 	{
 		case event_type::key_command:

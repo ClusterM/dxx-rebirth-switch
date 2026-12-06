@@ -52,6 +52,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "powerup.h"
 #include "playsave.h"
 #include "automap.h"
+#include "switch-keyboard.h"
 #include "mission.h"
 #include "gameseq.h"
 #include "args.h"
@@ -84,6 +85,9 @@ static void game_draw_marker_message(grs_canvas &canvas)
 		gr_set_fontcolor(canvas, BM_XRGB(0, 63, 0), TRANSPARENCY_COLOR);
 		auto &game_font = *GAME_FONT;
 		gr_printf(canvas, game_font, 0x8000, (LINE_SPACING(game_font, game_font) * 5) + FSPACY(1), "Marker: %s%c", Marker_input.data(), Marker_input[Marker_input.size() - 2] ? 0 : '_');
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+		switch_draw_keyboard_hint(Game_wind);
+#endif
 	}
 }
 #endif

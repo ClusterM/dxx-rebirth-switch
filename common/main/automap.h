@@ -55,6 +55,9 @@ namespace dsx {
 void DropBuddyMarker(object &objp);
 void InitMarkerInput();
 window_event_result MarkerInputMessage(int key, control_info &Controls);
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+void switch_edit_marker_message();
+#endif
 
 constexpr std::integral_constant<std::size_t, 16> NUM_MARKERS{};
 constexpr std::integral_constant<std::size_t, 40> MARKER_MESSAGE_LEN{};

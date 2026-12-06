@@ -331,6 +331,10 @@ struct start_new_game_menu_items
 				: newmenu_item{text_buffer.slider_level_label.data(), 0, newmenu_item::nm_item_slider{0, last_level - 1, text_buffer.slider_text}},
 		}}
 	{
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+		if (!use_text_level_input)
+			m[1].slider().switch_level_input = true;
+#endif
 	}
 };
 
@@ -525,7 +529,11 @@ namespace {
 struct pilot_selection_listbox : listbox
 {
 	pilot_selection_listbox(int citem, unsigned nitems, std::unique_ptr<const char *[]> name_pointer_strings, PHYSFSX_uncounted_list &&physfs_list_strings, grs_canvas &canvas, uint8_t allow_abort_flag) :
-		listbox(citem, nitems, name_pointer_strings.get(), menu_title{TXT_SELECT_PILOT}, canvas, allow_abort_flag),
+		listbox(citem, nitems, name_pointer_strings.get(), menu_title{
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+			num_controllers ? "Select pilot\nX deletes" :
+#endif
+			TXT_SELECT_PILOT}, canvas, allow_abort_flag),
 		name_pointer_storage(std::move(name_pointer_strings)), physfs_list_storage(std::move(physfs_list_strings))
 	{
 	}
@@ -588,6 +596,10 @@ static window_event_result player_menu_keycommand( listbox *lb,const d_event &ev
 
 window_event_result pilot_selection_listbox::callback_handler(const d_event &event, window_event_result)
 {
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+	if (switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_X))
+		return citem > 0 ? event_keycommand_send(KEY_CTRLED + KEY_D) : window_event_result::handled;
+#endif
 	switch (event.type)
 	{
 		case event_type::key_command:
@@ -896,7 +908,11 @@ namespace {
 struct demo_selection_listbox : listbox
 {
 	demo_selection_listbox(unsigned nitems, PHYSFSX_uncounted_list &&physfs_list_strings, grs_canvas &canvas) :
-		listbox(0, nitems, const_cast<const char **>(physfs_list_strings.get()), menu_title{TXT_SELECT_DEMO}, canvas, 1),
+		listbox(0, nitems, const_cast<const char **>(physfs_list_strings.get()), menu_title{
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+			num_controllers ? "Select demo\nX deletes\n<Ctrl-C> converts format\nIntel <-> PowerPC" :
+#endif
+			TXT_SELECT_DEMO}, canvas, 1),
 		physfs_list_storage(std::move(physfs_list_strings))
 	{
 	}
@@ -962,6 +978,10 @@ static window_event_result demo_menu_keycommand( listbox *lb,const d_event &even
 
 window_event_result demo_selection_listbox::callback_handler(const d_event &event, window_event_result)
 {
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+	if (switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_X))
+		return citem >= 0 ? event_keycommand_send(KEY_CTRLED + KEY_D) : window_event_result::handled;
+#endif
 	switch (event.type)
 	{
 		case event_type::key_command:

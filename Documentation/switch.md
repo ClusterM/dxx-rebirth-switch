@@ -1,6 +1,6 @@
 # DXX-Rebirth for Nintendo Switch
 
-The two Homebrew Menu applications are independent: D1X runs Descent and D2X runs Descent II. This port targets single-player with a USB keyboard and mouse. No Joy-Con mapping is required. Use application mode in Homebrew Menu for the full application memory budget.
+The two Homebrew Menu applications are independent. D1X runs Descent and D2X runs Descent II. The port supports single-player with handheld controls, paired Joy-Con, a Pro Controller, or a USB keyboard and mouse. Use application mode in Homebrew Menu for the full application memory budget.
 
 ## Build and install
 
@@ -23,7 +23,15 @@ python3 scripts/switch/stage-data.py build/switch/test-sd \
 bash scripts/switch/stage-sd.sh build/switch/test-sd
 ```
 
-Copy that combined tree to your **own** card, not into a distributable archive. Either `--d1` or `--d2` may be omitted. See [the data file list](../INSTALL.markdown) for other supported editions. On the Switch, select **d1x-rebirth** or **d2x-rebirth** in Homebrew Menu. Use the keyboard to enter a pilot name and start a new game. Mouse input is on for new Switch pilots; bindings can be changed in Options. Pilot files, saved games, settings and `gamelog.txt` are stored under each game's `saves/` directory.
+Copy that combined tree to your **own** card. Either `--d1` or `--d2` may be omitted. See [the data file list](../INSTALL.markdown) for other supported editions. On the Switch, select **d1x-rebirth** or **d2x-rebirth** in Homebrew Menu. Pilot files, saved games, settings and `gamelog.txt` are stored under each game's `saves/` directory.
+
+## Controls
+
+- Use the D-pad or left stick to navigate, **A** to confirm and **B** to go back. **−** opens the in-game menu, closes the map, and acts as Escape elsewhere. Save and load from the in-game menu. On a briefing, **A** advances the text or page and **B** skips the briefing. Either button skips a title screen or movie.
+- When a text or number field is active, press **+** to open the Switch keyboard. Text fields use the system's QWERTY mode and accept printable ASCII. Number fields use the numeric keypad. To name a save, select the slot with **A** first. Confirm the keyboard entry, then press **A** in the game to submit the field. A USB keyboard can also fill in the fields directly.
+- In **Options → Controls → Customize Joystick**, press **A** to start a binding, **X** to clear it, or hold **−** and press **X** to reset the screen's bindings. While assigning an input, press **−** to cancel. If you have a pilot from the keyboard-and-mouse build, check **Use joystick** in Controls and reset the joystick bindings to load the Switch defaults.
+- The default left stick controls thrust and sideways movement. The right stick turns and pitches. **L/R** roll, **ZR/ZL** fire the primary and secondary weapons, and D-pad down opens the map. D-pad left and right cycle primary and secondary weapons. Both mouse and joystick input are enabled for new Switch pilots when the controller initializes.
+- **X** opens the delete prompt for the selected pilot or demo. Hold **−** and press **X** to open the high-score reset prompt. In the weapon priority lists, hold **X** while pressing D-pad up or down to move one row, and left or right to move to the first or last row. The existing USB shortcuts also cover demo format conversion and Descent II marker deletion.
 
 ## Testing
 
@@ -46,7 +54,9 @@ For a display regression test in Ryujinx 1.4, launch once with `--disable-docked
 
 **Verified in Ryujinx 1.4.0 with PC retail data:** both games created a pilot using the emulated keyboard, rendered the first level, responded to flight controls and mouse fire, and loaded a saved game in a new emulator process. The staged FreePats bank was present during the audio tests; no external MIDI player or pre-rendered music files were used.
 
-**Not tested on physical hardware:** USB enumeration in the dock, on-device audio output, and sustained frame rate. To repeat the smoke test on the console, create a pilot, start the first level, move and fire, check that the level music continues over the effects, save with Alt+F2, exit, relaunch and choose Load Game.
+The controller smoke test in Ryujinx 1.4.0 covered pilot creation through the emulated keyboard applet, both games' first levels, map entry and exit, saving from the game menu, and loading after restarting the emulator. For a controller-only emulator run, map a host device to Player 1 and omit `--enable-keyboard` and `--enable-mouse` to keep the guest USB devices disabled.
+
+On hardware, the controller smoke test should cover handheld controls, paired Joy-Con, a Pro Controller, reconnecting, and confirming or cancelling the system keyboard. To check the USB path and audio, create a pilot, start the first level, move and fire, check that level music continues over the effects, save with Alt+F2, exit, relaunch and choose Load Game.
 
 ## Development on hardware with NXLink
 

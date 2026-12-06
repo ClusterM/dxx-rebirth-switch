@@ -66,6 +66,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "gauges.h"
 #include "powerup.h"
 #include "switch.h"
+#include "switch-keyboard.h"
 #include "automap.h"
 #include "timer.h"
 #include "config.h"
@@ -1103,7 +1104,11 @@ static window_event_result automap_key_command(const d_event &event, automap &am
 		}
 #endif
 		case KEY_ESC:
-			if (am.leave_mode == 0)
+			if (am.leave_mode == 0
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+				|| event_key_get_source(event) == d_event::source::joystick
+#endif
+				)
 			{
 				return window_event_result::close;
 			}
@@ -1827,6 +1832,14 @@ void InitMarkerInput ()
 	Marker_index=0;
 	key_toggle_repeat(1);
 }
+
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+void switch_edit_marker_message()
+{
+	if (const auto result = switch_keyboard_edit(Marker_input.data(), Marker_input.size() - 1, false))
+		Marker_index = Marker_input.copy_if(result->data(), result->size());
+}
+#endif
 
 window_event_result MarkerInputMessage(int key, control_info &Controls)
 {

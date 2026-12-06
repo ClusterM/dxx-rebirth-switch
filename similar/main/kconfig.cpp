@@ -204,15 +204,55 @@ struct kc_menu : window
 	uint8_t mouse_state{0};
 	std::array<int, 3>	old_maxis;
 #if DXX_MAX_AXES_PER_JOYSTICK
-	std::array<int, JOY_MAX_AXES>	old_jaxis;
+	std::array<int, JOY_MAX_AXES>	old_jaxis{};
 #endif
 #if DXX_MAX_BUTTONS_PER_JOYSTICK || DXX_MAX_HATS_PER_JOYSTICK
-#if SDL_MAJOR_VERSION == 2
+#if SDL_MAJOR_VERSION == 2 && !defined(__SWITCH__)
 	fix64 start_press_time{0};	// timestamp of Start button press for long-press detection
 #endif
 #endif
 	virtual window_event_result event_handler(const d_event &) override;
 };
+
+constexpr int kconfig_menu_width = 320;
+constexpr int kconfig_menu_height = 220;
+
+#ifdef __SWITCH__
+class kc_menu_layout
+{
+	const font_x_scale_proportion previous_x{FNTScaleX};
+	const font_y_scale_proportion previous_y{FNTScaleY};
+
+public:
+	explicit kc_menu_layout(kc_menu &menu)
+	{
+		const auto screen_width = SWIDTH;
+		const auto screen_height = SHEIGHT;
+		const auto available_width = screen_width - 2 * BORDERX;
+		const auto available_height = screen_height - 2 * BORDERY;
+		const float natural_width = FSPACX(kconfig_menu_width);
+		const auto natural_height = std::max<float>(FSPACY(kconfig_menu_height),
+			FSPACY(INFO_Y + 2) + FNTScaleY * GAME_FONT->ft_h);
+		const auto scale = std::min({1.f, available_width / natural_width, available_height / natural_height});
+		FNTScaleX.reset(previous_x * scale);
+		FNTScaleY.reset(previous_y * scale);
+
+		const uint16_t width = std::min<float>(available_width, natural_width * scale);
+		const uint16_t height = std::min<float>(available_height, natural_height * scale);
+		const uint16_t x = (screen_width - width) / 2;
+		const uint16_t y = (screen_height - height) / 2;
+		const auto &bitmap = menu.w_canv.cv_bitmap;
+		if (bitmap.bm_x != x || bitmap.bm_y != y || bitmap.bm_w != width || bitmap.bm_h != height)
+			gr_init_sub_canvas(menu.w_canv, grd_curscreen->sc_canvas, x, y, width, height);
+	}
+
+	~kc_menu_layout()
+	{
+		FNTScaleX = previous_x;
+		FNTScaleY = previous_y;
+	}
+};
+#endif
 
 }
 
@@ -544,14 +584,8 @@ constexpr struct player_config::KeySettings DefaultKeySettings{
 
 #if DXX_MAX_JOYSTICKS
 #if SDL_MAJOR_VERSION == 2
-constexpr enumerated_array<uint8_t, MAX_CONTROLS, dxx_kconfig_ui_kc_joystick> DefaultKeySettingsGameController{{{
-	/* SDL2 GameController defaults (standardized button indices)
-	 *  D-pad pitch/turn handled via keyboard key mapping
-	 *
-	 *  Button indices use SDL_CONTROLLER_BUTTON_* constants.
-	 *  Axis-as-button indices use GC_AXIS_BUTTON().
-	 *  Axis assignments use SDL_CONTROLLER_AXIS_* constants.
-	 */
+constexpr enumerated_array<uint8_t, MAX_CONTROLS, dxx_kconfig_ui_kc_joystick> DefaultKeySettingsGameController = [] {
+	decltype(DefaultKeySettings.Joystick) settings{{{
 #if DXX_BUILD_DESCENT == 1
 		// Fire primary
 		GC_AXIS_BUTTON(SDL_CONTROLLER_AXIS_TRIGGERRIGHT),
@@ -668,7 +702,24 @@ constexpr enumerated_array<uint8_t, MAX_CONTROLS, dxx_kconfig_ui_kc_joystick> De
 		// Remaining (unbound)
 		0xff, 0xff, 0xff, 0xff, 0xff
 #endif
-}}};
+	}}};
+#ifdef __SWITCH__
+	using joystick = dxx_kconfig_ui_kc_joystick;
+	settings[joystick::fire_secondary] = SDL_CONTROLLER_BUTTON_RIGHTSHOULDER;
+	settings[joystick::automap] = SDL_CONTROLLER_BUTTON_START;
+	settings[joystick::btn_slide_up] = SDL_CONTROLLER_BUTTON_LEFTSHOULDER;
+	settings[joystick::btn_slide_down] = GC_AXIS_BUTTON(SDL_CONTROLLER_AXIS_TRIGGERLEFT);
+	settings[joystick::btn_bank_left] = SDL_CONTROLLER_BUTTON_DPAD_LEFT;
+	settings[joystick::btn_bank_right] = SDL_CONTROLLER_BUTTON_DPAD_RIGHT;
+	settings[joystick::cycle_primary] = SDL_CONTROLLER_BUTTON_DPAD_UP;
+	settings[joystick::cycle_secondary] = SDL_CONTROLLER_BUTTON_DPAD_DOWN;
+#if DXX_BUILD_DESCENT == 2
+	settings[joystick::headlight] = SDL_CONTROLLER_BUTTON_LEFTSTICK;
+	settings[joystick::energy_to_shield] = SDL_CONTROLLER_BUTTON_RIGHTSTICK;
+#endif
+#endif
+	return settings;
+}();
 #endif
 #endif
 
@@ -881,6 +932,9 @@ static void kc_gr_2y_string(grs_canvas &canvas, const grs_font &cv_font, const c
 
 static void kconfig_draw(kc_menu &menu)
 {
+#ifdef __SWITCH__
+	const kc_menu_layout layout(menu);
+#endif
 	grs_canvas &save_canvas = *grd_curcanv;
 	const auto &&fspacx = FSPACX();
 	const auto &&fspacy = FSPACY();
@@ -903,7 +957,11 @@ static void kconfig_draw(kc_menu &menu)
 #if DXX_MAX_JOYSTICKS
 #if SDL_MAJOR_VERSION == 2
 		num_controllers
+#ifdef __SWITCH__
+		? (menu.changing ? "-: cancel" : "A: change   X: clear   Hold - and X: reset   B: back")
+#else
 		? "Enter/A changes, ctrl-d/R3 deletes, ctrl-r/Start(hold) resets, ESC/B exits"
+#endif
 		:
 #endif
 #endif
@@ -1074,6 +1132,9 @@ namespace {
 
 static window_event_result kconfig_mouse(kc_menu &menu, const d_event &event)
 {
+#ifdef __SWITCH__
+	const kc_menu_layout layout(menu);
+#endif
 	grs_canvas &save_canvas = *grd_curcanv;
 	int x1, y1;
 	window_event_result rval = window_event_result::ignored;
@@ -1091,7 +1152,7 @@ static window_event_result kconfig_mouse(kc_menu &menu, const d_event &event)
 		const auto nitems{menu.nitems};
 		for (const auto i : xrange(nitems))
 		{
-			item_height = get_item_height(*canvas.cv_font, menu.items[i], menu.mitems[i]);
+			item_height = get_item_height(*GAME_FONT, menu.items[i], menu.mitems[i]);
 			x1 = canvas.cv_bitmap.bm_x + fspacx(menu.items[i].xinput);
 			y1 = canvas.cv_bitmap.bm_y + fspacy(menu.items[i].y);
 			if (in_bounds(mx, my, x1, fspacx(menu.items[i].w2), y1, item_height)) {
@@ -1105,7 +1166,7 @@ static window_event_result kconfig_mouse(kc_menu &menu, const d_event &event)
 	{
 		int item_height;
 		const auto [mx, my, mz] = mouse_get_pos();
-		item_height = get_item_height(*canvas.cv_font, menu.items[menu.citem], menu.mitems[menu.citem]);
+		item_height = get_item_height(*GAME_FONT, menu.items[menu.citem], menu.mitems[menu.citem]);
 		const auto &&fspacx = FSPACX();
 		x1 = canvas.cv_bitmap.bm_x + fspacx(menu.items[menu.citem].xinput);
 		y1 = canvas.cv_bitmap.bm_y + FSPACY(menu.items[menu.citem].y);
@@ -1233,6 +1294,18 @@ namespace {
 window_event_result kc_menu::event_handler(const d_event &event)
 {
 #if DXX_MAX_BUTTONS_PER_JOYSTICK
+#ifdef __SWITCH__
+	if (!changing && switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_X))
+	{
+		if (switch_controller_take_reset())
+			kc_reset_to_defaults(*this);
+		else
+			mitems[citem].value = 255;
+		return window_event_result::handled;
+	}
+	if (!changing && joy_translate_menu_key(event))
+		return window_event_result::handled;
+#else
 	// In the kconfig menu, intercept Start (long-press reset) and R3 (delete binding)
 	// before joy_translate_menu_key would consume them via gc_key_map.
 #if SDL_MAJOR_VERSION == 2
@@ -1244,6 +1317,7 @@ window_event_result kc_menu::event_handler(const d_event &event)
 #endif
 	if (!changing && joy_translate_menu_key(event))
 		return window_event_result::handled;
+#endif
 #endif
 
 	switch (event.type)
@@ -1288,7 +1362,7 @@ window_event_result kc_menu::event_handler(const d_event &event)
 		case event_type::joystick_button_down:
 			if (changing && items[citem].type == kc_type::joy_button)
 				kc_change_joybutton(*this, event, mitems[citem]);
-#if SDL_MAJOR_VERSION == 2
+#if SDL_MAJOR_VERSION == 2 && !defined(__SWITCH__)
 			else if (!changing)
 			{
 				const auto button = event_joystick_get_button(event);
@@ -1305,7 +1379,7 @@ window_event_result kc_menu::event_handler(const d_event &event)
 			}
 #endif
 			break;
-#if SDL_MAJOR_VERSION == 2
+#if SDL_MAJOR_VERSION == 2 && !defined(__SWITCH__)
 		case event_type::joystick_button_up:
 			if (!changing && event_joystick_get_button(event) == SDL_CONTROLLER_BUTTON_START && start_press_time)
 			{
@@ -1383,8 +1457,8 @@ static void kconfig_sub(const char *litems, const kc_item * items,kc_mitem *mite
 
 	const auto &&fspacx = FSPACX();
 	const auto &&fspacy = FSPACY();
-	const uint16_t target_window_width = fspacx(320);
-	const uint16_t target_window_height = fspacy(220);
+	const uint16_t target_window_width = fspacx(kconfig_menu_width);
+	const uint16_t target_window_height = fspacy(kconfig_menu_height);
 	const auto swidth{SWIDTH};
 	const auto sheight{SHEIGHT};
 	const auto window_width = std::min(swidth, target_window_width);
@@ -1497,6 +1571,11 @@ static void kc_change_joyaxis( kc_menu &menu,const d_event &event, kc_mitem &mit
 	const auto &axis = av.axis;
 	const auto &value = av.value;
 
+#ifdef __SWITCH__
+	// ZL and ZR are digital buttons exposed as trigger axes by SDL.
+	if (axis >= SDL_CONTROLLER_AXIS_TRIGGERLEFT)
+		return;
+#endif
 	if ( abs(value-menu.old_jaxis[axis])<32 )
 		return;
 	con_printf(CON_DEBUG, "Axis Movement detected: Axis %i", axis);
