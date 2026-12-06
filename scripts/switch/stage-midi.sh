@@ -23,7 +23,8 @@ while read -r patch; do
     fi
 done < <(awk '$1 ~ /^[0-9]+$/ {print $2}' "$cfg")
 
-dest=$1/switch/dxx-rebirth/timidity
+bank_dir=switch/dxx-rebirth-data/timidity
+dest=$1/$bank_dir
 mkdir -p -- "$dest"
 cp -R -- "$bank/Tone_000" "$bank/Drum_000" "$dest/"
 cp -- "$doc/copyright" "$dest/COPYRIGHT.txt"
@@ -34,7 +35,7 @@ gzip -dc -- "$doc/README.gz" > "$dest/README-FreePats.txt"
 tmp=$(mktemp "$dest/.timidity.cfg.XXXXXXXX")
 trap 'rm -f -- "$tmp"' EXIT
 {
-    echo 'dir sdmc:/switch/dxx-rebirth/timidity'
+    printf 'dir sdmc:/%s\n' "$bank_dir"
     cat -- "$cfg"
 } > "$tmp"
 mv -f -- "$tmp" "$dest/timidity.cfg"

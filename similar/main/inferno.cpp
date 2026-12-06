@@ -498,7 +498,7 @@ static int main(int argc, char *argv[])
 	if (!descent_hog)
 	{
 #if defined(__SWITCH__)
-#define DXX_HOGFILE_PROGRAM_DATA_DIRECTORY "\tsdmc:/switch/dxx-rebirth/d" DXX_NAME_NUMBER "\n"
+#define DXX_HOGFILE_PROGRAM_DATA_DIRECTORY "\tsdmc:/switch/dxx-rebirth-data/d" DXX_NAME_NUMBER "\n"
 #elif defined(__unix__) && !defined(__APPLE__)
 #define DXX_HOGFILE_PROGRAM_DATA_DIRECTORY	\
 			      "\t$HOME/.d" DXX_NAME_NUMBER "x-rebirth\n"	\

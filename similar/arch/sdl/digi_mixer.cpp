@@ -126,7 +126,7 @@ int digi_mixer_init()
 #ifdef __SWITCH__
 	// Switch portlibs' SDL_mixer 2.0.4 reads this before opening TiMidity.
 	// Both games share one native filesystem bank, independent of the NRO's cwd.
-	if (SDL_setenv("TIMIDITY_CFG", "sdmc:/switch/dxx-rebirth/timidity/timidity.cfg", 1) < 0)
+	if (SDL_setenv("TIMIDITY_CFG", "sdmc:/switch/dxx-rebirth-data/timidity/timidity.cfg", 1) < 0)
 		con_printf(CON_URGENT, "Could not configure TiMidity: %s", SDL_GetError());
 #endif
 
