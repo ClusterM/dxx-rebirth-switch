@@ -371,6 +371,15 @@ void mix_stop_music()
 	Mix_HaltMusic();
 }
 
+#ifdef __SWITCH__
+void mix_stop_music_without_callback()
+{
+	// SDL_mixer also runs the finish callback when music is halted manually.
+	Mix_HookMusicFinished(nullptr);
+	mix_stop_music();
+}
+#endif
+
 void mix_pause_music()
 {
 	Mix_PauseMusic();

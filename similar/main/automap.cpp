@@ -1790,48 +1790,69 @@ void automap_build_edge_list(automap &am, int add_all_edges)
 }
 
 #if DXX_BUILD_DESCENT == 2
-void InitMarkerInput ()
+static player_marker_index find_player_marker_slot()
 {
-	//find free marker slot
 	const auto game_mode{Game_mode};
 	const auto max_numplayers{Netgame.max_numplayers};
 	const auto maxdrop{MarkerState.get_markers_per_player(game_mode, max_numplayers)};
 	const auto &&game_marker_range{get_game_marker_range(game_mode, max_numplayers, Player_num, maxdrop)};
 	const auto &&player_marker_range{get_player_marker_range(maxdrop)};
 	const auto &&zipped_marker_range{zip(player_marker_range, unchecked_partial_range(&MarkerState.imobjidx[*game_marker_range.begin()], maxdrop))};
-	const auto &&mb{zipped_marker_range.begin()};
-	const auto &&me{zipped_marker_range.end()};
-	auto iter{mb};
-	for (;;)
+	for (const auto &&[slot, objidx] : zipped_marker_range)
+		if (objidx == object_none)
+			return slot;
+	// Replace the oldest marker if all slots are occupied in multiplayer.
+	if (+(game_mode & GM_MULTI))
+		return static_cast<player_marker_index>((static_cast<unsigned>(MarkerState.LastMarkerDropped) + 1) & (maxdrop - 1));
+	return player_marker_index::None;
+}
+
+static void place_player_marker(const player_marker_index slot, const marker_message_text_t &message)
+{
+	auto &objects = LevelUniqueObjectState.Objects;
+	auto &vmobjptr = objects.vmptr;
+	MarkerState.LastMarkerDropped = slot;
+	const auto game_marker_num = convert_player_marker_index_to_game_marker_index(Game_mode, Netgame.max_numplayers, Player_num, slot);
+	MarkerState.message[game_marker_num] = message;
+	DropMarker(objects.vmptridx, vmsegptridx, get_local_plrobj(), game_marker_num, slot);
+}
+
+void InitMarkerInput()
+{
+	const auto slot = find_player_marker_slot();
+	if (slot == player_marker_index::None)
 	{
-		auto &&[pmi, objidx]{*iter};
-		if (objidx == object_none)		//found free slot!
-		{
-			MarkerState.MarkerBeingDefined = pmi;
-			break;
-		}
-		if (++ iter == me)		//no free slot
-		{
-			if (+(game_mode & GM_MULTI))
-			{
-				//in multi, replace oldest
-				MarkerState.MarkerBeingDefined = static_cast<player_marker_index>((static_cast<unsigned>(MarkerState.LastMarkerDropped) + 1) & (maxdrop - 1));
-				break;
-			}
-			else
-			{
-				HUD_init_message_literal(HM_DEFAULT, "No free marker slots");
-				return;
-			}
-		}
+		HUD_init_message_literal(HM_DEFAULT, "No free marker slots");
+		return;
 	}
 
-	//got a free slot.  start inputting marker message
-
+	MarkerState.MarkerBeingDefined = slot;
 	Marker_input.front() = 0;
-	Marker_index=0;
+	Marker_index = 0;
 	key_toggle_repeat(1);
 }
+
+#ifdef __SWITCH__
+bool do_switch_marker_menu()
+{
+	const auto slot = find_player_marker_slot();
+	if (slot == player_marker_index::None)
+	{
+		nm_messagebox_str(menu_title{nullptr}, {TXT_OK}, menu_subtitle{"No free marker slots"});
+		return false;
+	}
+
+	marker_message_text_t message;
+	std::array<newmenu_item, 1> items{{
+		newmenu_item::nm_item_input{message},
+	}};
+	if (newmenu_do2(menu_title{nullptr}, menu_subtitle{"Enter marker name:"}, items, unused_newmenu_subfunction, unused_newmenu_userdata) < 0)
+		return false;
+
+	place_player_marker(slot, message);
+	return true;
+}
+#endif
 
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
 void switch_edit_marker_message()
@@ -1843,9 +1864,6 @@ void switch_edit_marker_message()
 
 window_event_result MarkerInputMessage(int key, control_info &Controls)
 {
-	auto &Objects{LevelUniqueObjectState.Objects};
-	auto &vmobjptr{Objects.vmptr};
-	auto &vmobjptridx{Objects.vmptridx};
 	switch( key )
 	{
 		case KEY_LEFT:
@@ -1856,13 +1874,7 @@ window_event_result MarkerInputMessage(int key, control_info &Controls)
 			Marker_input[Marker_index] = 0;
 			break;
 		case KEY_ENTER:
-			{
-				const auto player_marker_num{MarkerState.MarkerBeingDefined};
-				MarkerState.LastMarkerDropped = player_marker_num;
-				const auto game_marker_num{convert_player_marker_index_to_game_marker_index(Game_mode, Netgame.max_numplayers, Player_num, player_marker_num)};
-				MarkerState.message[game_marker_num] = Marker_input;
-				DropMarker(vmobjptridx, vmsegptridx, get_local_plrobj(), game_marker_num, player_marker_num);
-			}
+			place_player_marker(MarkerState.MarkerBeingDefined, Marker_input);
 			[[fallthrough]];
 		case KEY_F8:
 		case KEY_ESC:

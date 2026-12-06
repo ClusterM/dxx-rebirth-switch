@@ -140,8 +140,10 @@ struct rename_guidebot_menu_items
 
 struct rename_guidebot_menu : rename_guidebot_menu_items, passive_newmenu
 {
-	rename_guidebot_menu(grs_canvas &src) :
-		passive_newmenu(menu_title{nullptr}, menu_subtitle{"Enter Guide-bot name:"}, menu_filename{nullptr}, tiny_mode_flag::normal, tab_processing_flag::ignore, adjusted_citem::create(m, 0), src)
+	const bool save_on_close;
+	rename_guidebot_menu(grs_canvas &src, const bool save_on_close = true) :
+		passive_newmenu(menu_title{nullptr}, menu_subtitle{"Enter Guide-bot name:"}, menu_filename{nullptr}, tiny_mode_flag::normal, tab_processing_flag::ignore, adjusted_citem::create(m, 0), src),
+		save_on_close{save_on_close}
 	{
 	}
 	virtual window_event_result event_handler(const d_event &event) override;
@@ -149,28 +151,15 @@ struct rename_guidebot_menu : rename_guidebot_menu_items, passive_newmenu
 
 window_event_result rename_guidebot_menu::event_handler(const d_event &event)
 {
-	switch (event.type)
+	if (event.type != (save_on_close ? event_type::window_close : event_type::newmenu_selected))
+		return newmenu::event_handler(event);
+	if (PlayerCfg.GuidebotName != guidebot_name_buffer || PlayerCfg.GuidebotNameReal != guidebot_name_buffer)
 	{
-		case event_type::window_close:
-			{
-				uint8_t changed{0};
-				if (PlayerCfg.GuidebotName != guidebot_name_buffer)
-				{
-					PlayerCfg.GuidebotName = guidebot_name_buffer;
-					changed = 1;
-				}
-				if (PlayerCfg.GuidebotNameReal != guidebot_name_buffer)
-				{
-					PlayerCfg.GuidebotNameReal = guidebot_name_buffer;
-					changed = 1;
-				}
-				if (changed)
-					write_player_file();
-			}
-			return window_event_result::ignored;
-		default:
-			return newmenu::event_handler(event);
+		PlayerCfg.GuidebotName = guidebot_name_buffer;
+		PlayerCfg.GuidebotNameReal = guidebot_name_buffer;
+		write_player_file();
 	}
+	return window_event_result::ignored;
 }
 
 struct escort_menu_items
@@ -2059,6 +2048,136 @@ unsigned check_warn_local_player_can_control_guidebot(fvcobjptr &vcobjptr, const
 }
 #endif
 
+namespace {
+
+constexpr struct escort_menu_command
+{
+	const char *label;
+	escort_goal_t goal;
+	int key;
+} escort_menu_commands[]{
+	{"Next Goal", ESCORT_GOAL_UNSPECIFIED, KEY_0},
+	{"Find Energy Powerup", ESCORT_GOAL_ENERGY, KEY_1},
+	{"Find Energy Center", ESCORT_GOAL_ENERGYCEN, KEY_2},
+	{"Find Shield Powerup", ESCORT_GOAL_SHIELD, KEY_3},
+	{"Find Any Powerup", ESCORT_GOAL_POWERUP, KEY_4},
+	{"Find a Robot", ESCORT_GOAL_ROBOT, KEY_5},
+	{"Find a Hostage", ESCORT_GOAL_HOSTAGE, KEY_6},
+	{"Stay Away From Me", ESCORT_GOAL_SCRAM, KEY_7},
+	{"Find My Powerups", ESCORT_GOAL_PLAYER_SPEW, KEY_8},
+	{"Find the Exit", ESCORT_GOAL_EXIT, KEY_9},
+};
+
+static void select_escort_menu_goal(d_unique_buddy_state &buddy_state, const int key, const game_marker_index marker = game_marker_index::None)
+{
+	buddy_state.Looking_for_marker = marker;
+	buddy_state.Last_buddy_key = -1;
+	set_escort_special_goal(buddy_state, key);
+	buddy_state.Last_buddy_key = -1;
+}
+
+static void toggle_escort_menu_messages(d_unique_buddy_state &buddy_state)
+{
+	const auto suppressed = std::exchange(buddy_state.Buddy_messages_suppressed, 0);
+	buddy_message("Messages %s.", suppressed ? "enabled" : "suppressed");
+	buddy_state.Buddy_messages_suppressed = ~suppressed;
+}
+
+#ifdef __SWITCH__
+struct switch_escort_menu : newmenu
+{
+	const game_marker_index marker;
+	switch_escort_menu(const std::ranges::subrange<newmenu_item *> entries, const int current, const game_marker_index marker, grs_canvas &src) :
+		newmenu(menu_title{nullptr}, menu_subtitle{"Guide-Bot Command"}, menu_filename{nullptr}, tiny_mode_flag::normal, tab_processing_flag::ignore, adjusted_citem::create(entries, current), src),
+		marker{marker}
+	{
+		enter_changes_radio_or_check = true;
+	}
+	window_event_result event_handler(const d_event &event) override
+	{
+		auto &buddy_state = LevelUniqueObjectState.BuddyState;
+		if (event.type == event_type::newmenu_selected)
+		{
+			window_create<rename_guidebot_menu>(grd_curscreen->sc_canvas, false);
+			return window_event_result::handled;
+		}
+		if (event.type == event_type::newmenu_changed)
+		{
+			const auto row = static_cast<const d_change_event &>(event).citem;
+			auto &messages = *(items.end() - 2);
+			if (&items[row] == &messages)
+				toggle_escort_menu_messages(buddy_state);
+			else if (std::cmp_less(row, std::size(escort_menu_commands)))
+				select_escort_menu_goal(buddy_state, escort_menu_commands[row].key);
+			else
+				select_escort_menu_goal(buddy_state, KEY_1 + static_cast<unsigned>(marker), marker);
+			messages.value = !buddy_state.Buddy_messages_suppressed;
+			return window_event_result::handled;
+		}
+		return newmenu::event_handler(event);
+	}
+};
+#endif
+
+}
+
+#ifdef __SWITCH__
+void do_switch_escort_menu()
+{
+	auto &objects = LevelUniqueObjectState.Objects;
+	auto &buddy_state = LevelUniqueObjectState.BuddyState;
+	const auto &&buddy = find_escort(objects.vmptridx, LevelSharedRobotInfoState.Robot_info);
+	const char *unavailable = nullptr;
+#if DXX_USE_MULTIPLAYER
+	if (+(Game_mode & GM_MULTI) && !check_warn_local_player_can_control_guidebot(objects.vcptr, buddy_state, Netgame))
+		unavailable = "Guide-Bot commands unavailable.";
+#endif
+	if (!unavailable)
+	{
+		if (buddy == object_none)
+			unavailable = "No Guide-Bot present in mine!";
+		else if (!ok_for_buddy_to_talk())
+			unavailable = "Guide-Bot has not been released.";
+	}
+
+	std::array<newmenu_item, std::size(escort_menu_commands) + 3> items;
+	unsigned count = 0, selected = 0;
+	std::array<char, 24> next_goal_text;
+	std::array<char, 12> marker_text;
+	auto marker = game_marker_index::None;
+	if (unavailable)
+		nm_set_item_text(items[count++], unavailable);
+	else
+	{
+		const auto active_goal = std::exchange(buddy_state.Escort_special_goal, ESCORT_GOAL_UNSPECIFIED);
+		const auto &player_info = objects.vmptr(get_local_player().objnum)->ctype.player_info;
+		const auto next_goal = escort_set_goal_object(buddy, player_info.powerup_flags);
+		buddy_state.Escort_special_goal = active_goal;
+		std::array<char, 12> goal_text;
+		if (next_goal != ESCORT_GOAL_UNSPECIFIED)
+			std::snprintf(next_goal_text.data(), next_goal_text.size(), "Next Goal: %s", get_goal_text(next_goal, goal_text));
+
+		for (const auto &command : escort_menu_commands)
+		{
+			const bool active = active_goal == command.goal;
+			if (active)
+				selected = count;
+			const auto label = command.key == KEY_0 && next_goal != ESCORT_GOAL_UNSPECIFIED ? next_goal_text.data() : command.label;
+			nm_set_item_radio(items[count++], label, active, 0);
+		}
+		if (active_goal >= ESCORT_GOAL_MARKER1 && active_goal <= ESCORT_GOAL_MARKER9)
+		{
+			marker = static_cast<game_marker_index>(active_goal - ESCORT_GOAL_MARKER1);
+			selected = count;
+			nm_set_item_radio(items[count++], get_goal_text(active_goal, marker_text), true, 0);
+		}
+		nm_set_item_checkbox(items[count++], "Guide-Bot Messages", !buddy_state.Buddy_messages_suppressed);
+	}
+	nm_set_item_menu(items[count++], "Rename Guide-Bot");
+	run_blocking_newmenu<switch_escort_menu>(std::ranges::subrange(items.data(), items.data() + count), selected, marker, grd_curscreen->sc_canvas);
+}
+#endif
+
 void do_escort_menu(const escort_menu_style style)
 {
 	auto &BuddyState = LevelUniqueObjectState.BuddyState;
@@ -2121,60 +2240,22 @@ void do_escort_menu(const escort_menu_style style)
 		std::snprintf(next_goal_text.data(), next_goal_text.size(), "Next Goal: %s", goal_txt);
 	}
 
-	enum {
-		escort_item_next_goal,
-		escort_item_energy_powerup,
-		escort_item_energy_center,
-		escort_item_shield_powerup,
-		escort_item_any_powerup,
-		escort_item_robot,
-		escort_item_hostage,
-		escort_item_scram,
-		escort_item_my_powerups,
-		escort_item_exit,
-		escort_item_suppress,
-		escort_item_max
-	};
-
-	// Map menu selection to KEY_0-KEY_9 for set_escort_special_goal
-	constexpr std::array<int, escort_item_max> selection_to_key{{
-		KEY_0, KEY_1, KEY_2, KEY_3, KEY_4,
-		KEY_5, KEY_6, KEY_7, KEY_8, KEY_9,
-		-1 // suppress toggle handled separately
-	}};
-
-	std::array<newmenu_item, escort_item_max> m{{
-		newmenu_item::nm_item_menu{next_goal_text.data()},
-		newmenu_item::nm_item_menu{"Find Energy Powerup"},
-		newmenu_item::nm_item_menu{"Find Energy Center"},
-		newmenu_item::nm_item_menu{"Find Shield Powerup"},
-		newmenu_item::nm_item_menu{"Find Any Powerup"},
-		newmenu_item::nm_item_menu{"Find a Robot"},
-		newmenu_item::nm_item_menu{"Find a Hostage"},
-		newmenu_item::nm_item_menu{"Stay Away From Me"},
-		newmenu_item::nm_item_menu{"Find My Powerups"},
-		newmenu_item::nm_item_menu{"Find the Exit"},
-		newmenu_item::nm_item_menu{suppress_text},
-	}};
+	constexpr auto suppress_item = std::size(escort_menu_commands);
+	std::array<newmenu_item, suppress_item + 1> m;
+	nm_set_item_menu(m.front(), next_goal_text.data());
+	for (std::size_t i = 1; i != suppress_item; ++i)
+		nm_set_item_menu(m[i], escort_menu_commands[i].label);
+	nm_set_item_menu(m.back(), suppress_text);
 
 	const int choice = newmenu_do2(menu_title{nullptr}, menu_subtitle{"Guide-Bot Command"}, m, unused_newmenu_subfunction, unused_newmenu_userdata);
 
 	if (choice < 0)
 		return;
 
-	if (choice == escort_item_suppress)
-	{
-		const auto temp = std::exchange(BuddyState.Buddy_messages_suppressed, 0);
-		buddy_message("Messages %s.", temp ? "enabled" : "suppressed");
-		BuddyState.Buddy_messages_suppressed = ~temp;
-	}
-	else if (choice >= 0 && choice < escort_item_suppress)
-	{
-		BuddyState.Looking_for_marker = game_marker_index::None;
-		BuddyState.Last_buddy_key = -1;
-		set_escort_special_goal(BuddyState, selection_to_key[choice]);
-		BuddyState.Last_buddy_key = -1;
-	}
+	if (std::cmp_equal(choice, suppress_item))
+		toggle_escort_menu_messages(BuddyState);
+	else if (std::cmp_less(choice, suppress_item))
+		select_escort_menu_goal(BuddyState, escort_menu_commands[choice].key);
 }
 
 }

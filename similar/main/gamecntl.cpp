@@ -87,6 +87,9 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "ai.h"
 #include "rbaudio.h"
 #include "switch.h"
+#if defined(__SWITCH__) && DXX_USE_SDLMIXER
+#include "jukebox.h"
+#endif
 #if DXX_BUILD_DESCENT == 2
 #include "escort.h"
 #include "movie.h"
@@ -835,6 +838,175 @@ static int select_next_window_function(const gauge_inset_window_view w)
 }
 #endif
 
+static bool toggle_demo_recording()
+{
+	if (Newdemo_state == ND_STATE_RECORDING)
+	{
+		newdemo_stop_recording();
+		return true;
+	}
+	if (Newdemo_state == ND_STATE_NORMAL)
+		newdemo_start_recording();
+	return Newdemo_state == ND_STATE_RECORDING;
+}
+
+enum class game_menu_action
+{
+	cancel = -1,
+	abort,
+	options,
+	save,
+	load,
+#ifdef __SWITCH__
+#if DXX_BUILD_DESCENT == 2
+	drop_marker,
+	windows,
+	guidebot,
+#endif
+	record_demo,
+#if DXX_USE_SDLMIXER
+	jukebox,
+#endif
+#endif
+};
+
+#ifdef __SWITCH__
+#if DXX_BUILD_DESCENT == 2
+static void do_cockpit_windows_menu()
+{
+	using window_mode = std::pair<gauge_inset_window_view, cockpit_3d_view>;
+	std::array<newmenu_item, 8> items;
+	std::array<window_mode, items.size()> modes;
+	const bool have_guidebot = find_escort(LevelUniqueObjectState.Objects.vmptridx, LevelSharedRobotInfoState.Robot_info) != object_none;
+	const auto add_window = [&](const unsigned start, const char *const title, const gauge_inset_window_view window) {
+		nm_set_item_text(items[start], title);
+		const std::pair<cockpit_3d_view, const char *> views[]{
+			{cockpit_3d_view::None, "Weapon Display"},
+			{cockpit_3d_view::Rear, "Rear View"},
+			{cockpit_3d_view::Escort, "Guide-Bot View"},
+		};
+		auto row = start + 1;
+		for (const auto &[view, label] : views)
+		{
+			if (view == cockpit_3d_view::Escort && !have_guidebot)
+				break;
+			nm_set_item_radio(items[row], label, PlayerCfg.Cockpit3DView[window] == view, static_cast<unsigned>(window));
+			modes[row++] = {window, view};
+		}
+		return row;
+	};
+	const auto right_start = add_window(0, "Left Window", gauge_inset_window_view::primary);
+	const auto count = add_window(right_start, "Right Window", gauge_inset_window_view::secondary);
+	const auto on_event = +[](newmenu *const menu, const d_event &event, const window_mode *const modes) {
+		if (event.type == event_type::window_created)
+			menu->enter_changes_radio_or_check = true;
+		else if (event.type == event_type::newmenu_changed)
+		{
+			const auto &[window, view] = modes[static_cast<const d_change_event &>(event).citem];
+			PlayerCfg.Cockpit3DView[window] = view;
+			write_player_file();
+		}
+		return 0;
+	};
+	newmenu_do2(menu_title{nullptr}, menu_subtitle{"Windows"}, std::ranges::subrange(items.data(), items.data() + count), on_event, static_cast<const window_mode *>(modes.data()));
+}
+#endif
+
+#if DXX_USE_SDLMIXER
+static void do_jukebox_menu()
+{
+	if (CGameCfg.MusicType != music_type::Custom)
+	{
+		nm_messagebox_str(menu_title{nullptr}, {TXT_OK}, menu_subtitle{"Enable Jukebox in\nOptions > Sound & Music."});
+		return;
+	}
+	if (!jukebox_has_tracks())
+	{
+		nm_messagebox_str(menu_title{nullptr}, {TXT_OK}, menu_subtitle{"No Jukebox tracks found."});
+		return;
+	}
+
+	std::array<newmenu_item, 3> items{{
+		newmenu_item::nm_item_menu{"Play/Pause"},
+		newmenu_item::nm_item_menu{"Previous Track"},
+		newmenu_item::nm_item_menu{"Next Track"},
+	}};
+	const auto on_select = +[](newmenu *, const d_event &event, const unused_newmenu_userdata_t *) {
+		if (event.type != event_type::newmenu_selected)
+			return 0;
+		const auto item = static_cast<const d_select_event &>(event).citem;
+		if (item == 0)
+			songs_pause_resume();
+		else if (!songs_step_jukebox_track(Current_level_num, item == 1 ? -1 : 1))
+			nm_messagebox_str(menu_title{nullptr}, {TXT_OK}, menu_subtitle{"Could not play this track."});
+		return 1;
+	};
+	newmenu_do2(menu_title{nullptr}, menu_subtitle{"Jukebox"}, items, on_select, unused_newmenu_userdata);
+}
+#endif
+
+static game_menu_action do_switch_game_menu(const bool allow_saveload)
+{
+	using action = game_menu_action;
+	const std::pair<action, const char *> entries[]{
+		{action::abort, "Abort Game"},
+		{action::options, TXT_OPTIONS_},
+		{action::save, "Save Game..."},
+		{action::load, TXT_LOAD_GAME},
+#if DXX_BUILD_DESCENT == 2
+		{action::drop_marker, "Drop Marker..."},
+#endif
+		{action::record_demo, Newdemo_state == ND_STATE_RECORDING ? "Stop Demo Recording" : "Start Demo Recording"},
+#if DXX_BUILD_DESCENT == 2
+		{action::windows, "Windows..."},
+		{action::guidebot, "Guide-Bot..."},
+#endif
+#if DXX_USE_SDLMIXER
+		{action::jukebox, "Jukebox..."},
+#endif
+	};
+	std::array<newmenu_item, std::size(entries)> items;
+	std::array<action, std::size(entries)> actions;
+	unsigned count = 0;
+	for (const auto &[action_id, label] : entries)
+	{
+		if (!allow_saveload && (action_id == action::save || action_id == action::load))
+			continue;
+		nm_set_item_menu(items[count], label);
+		actions[count++] = action_id;
+	}
+
+	const auto on_select = +[](newmenu *, const d_event &event, const action *const actions) {
+		if (event.type != event_type::newmenu_selected)
+			return 0;
+		switch (actions[static_cast<const d_select_event &>(event).citem])
+		{
+			case action::record_demo:
+				return toggle_demo_recording() ? 0 : 1;
+#if DXX_BUILD_DESCENT == 2
+			case action::drop_marker:
+				return do_switch_marker_menu() ? 0 : 1;
+			case action::windows:
+				do_cockpit_windows_menu();
+				return 1;
+			case action::guidebot:
+				do_switch_escort_menu();
+				return 1;
+#endif
+#if DXX_USE_SDLMIXER
+			case action::jukebox:
+				do_jukebox_menu();
+				return 1;
+#endif
+			default:
+				return 0;
+		}
+	};
+	const auto choice = newmenu_do2(menu_title{nullptr}, menu_subtitle{"Game Menu"}, std::ranges::subrange(items.data(), items.data() + count), on_select, static_cast<const action *>(actions.data()));
+	return choice < 0 ? action::cancel : actions[choice];
+}
+#endif
+
 //this is for system-level keys, such as help, etc.
 //returns 1 if screen changed
 static window_event_result HandleSystemKey(const int key, const d_event::source source)
@@ -848,17 +1020,23 @@ static window_event_result HandleSystemKey(const int key, const d_event::source 
 			case KEY_ESC:
 			{
 				const bool allow_saveload{!(Game_mode & GM_MULTI) || (+(Game_mode & GM_MULTI_COOP) && Player_num == 0)};
-				const auto choice = nm_messagebox_str(menu_title{nullptr}, allow_saveload ? nm_messagebox_tie("Abort Game", TXT_OPTIONS_, "Save Game...", TXT_LOAD_GAME) : nm_messagebox_tie("Abort Game", TXT_OPTIONS_), menu_subtitle{"Game Menu"});
+#ifdef __SWITCH__
+				const auto choice = do_switch_game_menu(allow_saveload);
+#else
+				const auto choice = static_cast<game_menu_action>(nm_messagebox_str(menu_title{nullptr}, allow_saveload ? nm_messagebox_tie("Abort Game", TXT_OPTIONS_, "Save Game...", TXT_LOAD_GAME) : nm_messagebox_tie("Abort Game", TXT_OPTIONS_), menu_subtitle{"Game Menu"}));
+#endif
 				switch(choice)
 				{
-					case 0:
+					case game_menu_action::abort:
 						return window_event_result::close;
-					case 1:
+					case game_menu_action::options:
 						return HandleSystemKey(KEY_F2, {});
-					case 2:
+					case game_menu_action::save:
 						return HandleSystemKey(KEY_ALTED | KEY_F2, {});
-					case 3:
+					case game_menu_action::load:
 						return HandleSystemKey(KEY_ALTED | KEY_F3, {});
+					default:
+						break;
 				}
 				return window_event_result::handled;
 			}
@@ -929,10 +1107,7 @@ static window_event_result HandleSystemKey(const int key, const d_event::source 
 
 		KEY_MAC(case KEY_COMMAND+KEY_5:)
 		case KEY_F5:
-			if ( Newdemo_state == ND_STATE_RECORDING )
-				newdemo_stop_recording();
-			else if ( Newdemo_state == ND_STATE_NORMAL )
-				newdemo_start_recording();
+			toggle_demo_recording();
 			break;
 		KEY_MAC(case KEY_COMMAND+KEY_ALTED+KEY_4:)
 		case KEY_ALTED + KEY_F4:

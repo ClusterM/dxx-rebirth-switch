@@ -1216,7 +1216,8 @@ static window_event_result newmenu_key_command(const d_event &event, newmenu *co
 
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
 	const bool from_controller = event_key_get_source(event) == d_event::source::joystick;
-	if (from_controller && k == KEY_ENTER && old_choice >= 0 && (citem.type == nm_type::check || citem.type == nm_type::radio))
+	if ((citem.type == nm_type::check || citem.type == nm_type::radio) && old_choice >= 0 &&
+		((from_controller && k == KEY_ENTER) || (menu->enter_changes_radio_or_check && (k == KEY_ENTER || k == KEY_PADENTER))))
 		k = KEY_SPACEBAR;
 #endif
 	switch( k )	{

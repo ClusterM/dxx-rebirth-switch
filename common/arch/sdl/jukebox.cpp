@@ -114,6 +114,11 @@ void jukebox_unload()
 	JukeboxSongs.unload();
 }
 
+bool jukebox_has_tracks()
+{
+	return JukeboxSongs.list && CGameCfg.CMLevelMusicTrack[1] > 0;
+}
+
 const std::array<file_extension_t, 5> jukebox_exts{{
 	SONG_EXT_HMP,
 	SONG_EXT_MID,
@@ -261,6 +266,7 @@ void jukebox_load()
 
 		if (!JukeboxSongs.list)
 		{
+			CGameCfg.CMLevelMusicTrack.fill(-1);
 			return;
 		}
 		std::size_t count = 0;
@@ -291,7 +297,7 @@ void jukebox_load()
 // To proceed tru our playlist. Usually used for continous play, but can loop as well.
 static void jukebox_hook_next()
 {
-	if (!JukeboxSongs.list || CGameCfg.CMLevelMusicTrack[0] == -1)
+	if (!jukebox_has_tracks() || CGameCfg.CMLevelMusicTrack[0] == -1)
 		return;
 
 	if (CGameCfg.CMLevelMusicPlayOrder == LevelMusicPlayOrder::Random)

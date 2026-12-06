@@ -770,6 +770,35 @@ static void redbook_first_song_func()
 
 // play track given by levelnum (depending on the music type and it's playing behaviour) or increment/decrement current track number via offset value
 
+#if DXX_USE_SDLMIXER
+static bool play_jukebox_level_song(const level_song_number level_songnum)
+{
+	Song_playing = song_number::None;
+	if (!jukebox_play())
+		return false;
+	Song_playing = build_song_number_from_level_song_number(level_songnum);
+	return true;
+}
+
+#ifdef __SWITCH__
+bool songs_step_jukebox_track(const int levelnum, const int offset)
+{
+	if (CGameCfg.MusicType != music_type::Custom || !jukebox_has_tracks())
+		return false;
+
+	mix_stop_music_without_callback();
+	auto &[track, count] = CGameCfg.CMLevelMusicTrack;
+	if (track < 0 || track >= count)
+		track = offset < 0 ? count - 1 : 0;
+	else
+		track = (track + count + offset) % count;
+
+	const level_song_number level_songnum{levelnum > 0 ? static_cast<unsigned>(levelnum - 1) : static_cast<unsigned>(-levelnum)};
+	return play_jukebox_level_song(level_songnum);
+}
+#endif
+#endif
+
 void songs_play_level_song(int levelnum, int offset)
 {
 	Assert( levelnum != 0 );
@@ -879,6 +908,11 @@ void songs_play_level_song(int levelnum, int offset)
 #if DXX_USE_SDLMIXER
 		case music_type::Custom:
 		{
+			if (!jukebox_has_tracks())
+			{
+				Song_playing = song_number::None;
+				break;
+			}
 			if (CGameCfg.CMLevelMusicPlayOrder == LevelMusicPlayOrder::Random)
 				CGameCfg.CMLevelMusicTrack[0] = d_rand() % CGameCfg.CMLevelMusicTrack[1]; // simply a random selection - no check if this song has already been played. But that's how I roll!
 			else if (!offset)
@@ -909,9 +943,7 @@ void songs_play_level_song(int levelnum, int offset)
 					CGameCfg.CMLevelMusicTrack[0] = CGameCfg.CMLevelMusicTrack[0] - CGameCfg.CMLevelMusicTrack[1];
 			}
 
-			Song_playing = song_number::None;
-			if (jukebox_play())
-				Song_playing = build_song_number_from_level_song_number(level_songnum);
+			play_jukebox_level_song(level_songnum);
 
 			break;
 		}

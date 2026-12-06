@@ -15,6 +15,7 @@ extern const std::array<file_extension_t, 5> jukebox_exts;
 
 void jukebox_unload();
 void jukebox_load();
+bool jukebox_has_tracks();
 int jukebox_play();
 
 }

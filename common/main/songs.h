@@ -66,6 +66,9 @@ int songs_play_file(char *filename, int repeat, void (*hook_finished_track)());
 namespace dsx {
 void songs_play_song(song_number songnum, int repeat);
 void songs_play_level_song(int levelnum, int offset);
+#if defined(__SWITCH__) && DXX_USE_SDLMIXER
+bool songs_step_jukebox_track(int levelnum, int offset);
+#endif
 
 //stop any songs - midi, redbook or jukebox - that are currently playing
 }
