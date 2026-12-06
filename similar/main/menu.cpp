@@ -2639,10 +2639,12 @@ string_array_t browser_storage::construct_string_list(const char *orig_path, bro
 namespace dsx {
 namespace {
 
+#if DXX_USE_SDL_REDBOOK_AUDIO
 #if DXX_BUILD_DESCENT == 1
-#define DSX_REDBOOK_PLAYORDER_TEXT	"force mac cd track order"
+#define DSX_TRACK_ORDER_TEXT	"force mac cd track order"
 #elif DXX_BUILD_DESCENT == 2
-#define DSX_REDBOOK_PLAYORDER_TEXT	"force descent ][ cd track order"
+#define DSX_TRACK_ORDER_TEXT	"force descent ][ cd track order"
+#endif
 #endif
 
 #if DXX_USE_SDLMIXER || defined(_WIN32)
@@ -2703,6 +2705,15 @@ namespace {
 #define DXX_MUSIC_OPTIONS_SEPARATOR_TEXT ""
 #endif
 
+#if DXX_USE_SDL_REDBOOK_AUDIO
+#define DSX_TRACK_ORDER_MENU_ITEMS(VERB)	\
+	DXX_MENUITEM(VERB, TEXT, "", opt_label_blank1)	\
+	DXX_MENUITEM(VERB, TEXT, DXX_MUSIC_OPTIONS_CD_LABEL DXX_MUSIC_OPTIONS_SEPARATOR_TEXT DXX_MUSIC_OPTIONS_JUKEBOX_LABEL " options:", opt_label_music_options)	\
+	DXX_MENUITEM(VERB, CHECK, DSX_TRACK_ORDER_TEXT, opt_sm_redbook_playorder, CGameCfg.OrigTrackOrder)
+#else
+#define DSX_TRACK_ORDER_MENU_ITEMS(VERB)
+#endif
+
 #define DSX_SOUND_MENU(VERB)	\
 	DXX_MENUITEM(VERB, SLIDER, TXT_FX_VOLUME, opt_sm_digivol, CGameCfg.DigiVolume, 0, 8)	\
 	DXX_MENUITEM(VERB, SLIDER, "Music volume", opt_sm_musicvol, CGameCfg.MusicVolume, 0, 8)	\
@@ -2713,9 +2724,7 @@ namespace {
 	DXX_SOUND_ADDON_MUSIC_MENU_ITEM(VERB)	\
 	DXX_SOUND_CD_MUSIC_MENU_ITEM(VERB)	\
 	DXX_SOUND_JUKEBOX_MENU_ITEM(VERB)	\
-	DXX_MENUITEM(VERB, TEXT, "", opt_label_blank1)	\
-	DXX_MENUITEM(VERB, TEXT, DXX_MUSIC_OPTIONS_CD_LABEL DXX_MUSIC_OPTIONS_SEPARATOR_TEXT DXX_MUSIC_OPTIONS_JUKEBOX_LABEL " options:", opt_label_music_options)	\
-	DXX_MENUITEM(VERB, CHECK, DSX_REDBOOK_PLAYORDER_TEXT, opt_sm_redbook_playorder, CGameCfg.OrigTrackOrder)	\
+	DSX_TRACK_ORDER_MENU_ITEMS(VERB)	\
 	DXX_SOUND_SDLMIXER_MENU_ITEMS(VERB)	\
 
 class sound_menu_items
@@ -2818,11 +2827,13 @@ window_event_result sound_menu::event_handler(const d_event &event)
 				replay = 1;
 			}
 #endif
+#if DXX_USE_SDL_REDBOOK_AUDIO
 			else if (citem == opt_sm_redbook_playorder)
 			{
 				CGameCfg.OrigTrackOrder = items[citem].value;
 				replay = static_cast<bool>(Game_wind);
 			}
+#endif
 #if DXX_USE_SDLMIXER
 			else if (citem == opt_sm_mtype3_lmplayorder1)
 			{
