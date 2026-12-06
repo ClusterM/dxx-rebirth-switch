@@ -44,6 +44,20 @@ char copyright[] = "DESCENT II  COPYRIGHT (C) 1994-1996 PARALLAX SOFTWARE CORPOR
 #include <string.h>
 #include <limits.h>
 #include <SDL.h>
+#include "switch-nxlink.h"
+#ifdef __SWITCH__
+#include <utility>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+extern "C" {
+#include <switch/result.h>
+#include <switch/services/nifm.h>
+#include <switch/services/ssl.h>
+#include <switch/runtime/devices/socket.h>
+#include <switch/runtime/nxlink.h>
+}
+#endif
 #if DXX_USE_SCREENSHOT_FORMAT_PNG
 #include <png.h>
 #endif
@@ -451,7 +465,9 @@ static int main(int argc, char *argv[])
 		return 1;
 	con_init();  // Initialise the console
 
+#ifndef __SWITCH__
 	setbuf(stdout, NULL); // unbuffered output via printf
+#endif
 #ifdef _WIN32
 	freopen( "CON", "w", stdout );
 	freopen( "CON", "w", stderr );
@@ -783,9 +799,56 @@ static int main(int argc, char *argv[])
 
 }
 
+#ifdef __SWITCH__
+namespace {
+
+int switch_nxlink_fd{-1};
+
+class switch_nxlink_logging
+{
+	bool sockets_initialized{};
+
+public:
+	switch_nxlink_logging()
+	{
+		if (!__nxlink_host.s_addr || R_FAILED(socketInitializeDefault()))
+			return;
+		sockets_initialized = true;
+		// Do not leave CRT descriptors pointing to the socket device after
+		// socketExit unregisters it, before the loader takes control again.
+		switch_nxlink_fd = nxlinkConnectToHost(false, false);
+		::dcx::switch_nxlink_log("DXX-Rebirth: NXLink logging connected.");
+	}
+
+	~switch_nxlink_logging()
+	{
+		if (switch_nxlink_fd >= 0)
+			close(std::exchange(switch_nxlink_fd, -1));
+		if (sockets_initialized)
+			socketExit();
+	}
+};
+
+}
+
+void dcx::switch_nxlink_log(const char *const line)
+{
+	if (switch_nxlink_fd < 0)
+		return;
+	std::array<char, CON_LINE_LENGTH + 1> message;
+	const auto size = std::min(std::strlen(line), static_cast<std::size_t>(CON_LINE_LENGTH));
+	std::memcpy(message.data(), line, size);
+	message[size] = '\n';
+	// Do not block gameplay on a slow or disconnected log receiver.
+	send(switch_nxlink_fd, message.data(), size + 1, MSG_DONTWAIT | MSG_NOSIGNAL);
+}
+#endif
+
 int main(int argc, char *argv[])
 {
 #ifdef __SWITCH__
+	setbuf(stdout, nullptr);
+	const switch_nxlink_logging nxlink_logging;
 	char executable[] = "dxx-rebirth.nro";
 	char *fallback_args[]{executable, nullptr};
 	if (argc < 1 || !argv || !argv[0])
@@ -802,7 +865,11 @@ int main(int argc, char *argv[])
 	void d_set_exception_handler();
 	d_set_exception_handler();
 #endif
-	return dsx::main(argc, argv);
+	const auto result = dsx::main(argc, argv);
+#ifdef __SWITCH__
+	dcx::switch_nxlink_log("DXX-Rebirth: engine shutdown complete.");
+#endif
+	return result;
 }
 
 #undef argv
