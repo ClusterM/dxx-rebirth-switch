@@ -245,7 +245,13 @@ int mix_play_file(const char *filename, int loop, void (*const entry_hook_finish
 	// It's a .hmp!
 	if (const auto fptr = strrchr(filename, '.'); fptr && !d_stricmp(fptr, ".hmp"))
 	{
-		if (auto &&[v, hoe] = hmp2mid(filename); hoe == hmp_open_error::None)
+#ifdef __SWITCH__
+		const auto sd_path = PHYSFSX_switch_sdcard_path(filename);
+		const char *const hmp_path = sd_path.empty() ? filename : sd_path.c_str();
+#else
+		const char *const hmp_path = filename;
+#endif
+		if (auto &&[v, hoe] = hmp2mid(hmp_path); hoe == hmp_open_error::None)
 		{
 			current_music_type = load_mus_data(filename, v, loop, hook_finished_track);
 			if (current_music_type != CurrentMusicType::None)

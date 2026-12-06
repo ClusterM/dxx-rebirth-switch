@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <ranges>
+#include <string>
 
 #include "hudmsg.h"
 #include "songs.h"
@@ -239,12 +240,17 @@ void jukebox_load()
 		}
 
 		const auto p = cfgpath.data();
-		RAIIPHYSFS_LiteralMount new_path;
+#ifdef __SWITCH__
+		if (const auto sd_path = PHYSFSX_switch_sdcard_path(p); !sd_path.empty())
+			JukeboxSongs.list.reset(PHYSFSX_findFiles(sd_path.c_str(), jukebox_exts));
+		else
+#endif
 		// Read directory using PhysicsFS
 		if (PHYSFS_Stat st{}; PHYSFS_stat(p, &st) && st.filetype == PHYSFS_FILETYPE_DIRECTORY)	// find files in relative directory
 			JukeboxSongs.list.reset(PHYSFSX_findFiles(p, jukebox_exts));
 		else
 		{
+			RAIIPHYSFS_LiteralMount new_path;
 			if (!PHYSFS_getMountPoint(p))
 				new_path.reset(p);
 			PHYSFS_mount(p, nullptr, 0);
@@ -317,19 +323,30 @@ int jukebox_play()
 	auto &cfgpath = CGameCfg.CMLevelMusicPath;
 	const size_t musiclen = strlen(cfgpath.data());
 	{
-	char *LevelMusicPath;
-	std::unique_ptr<char[]> full_filename;
+	auto level_music_path = music_filename;
+	std::string full_filename;
 	if (musiclen > 4 && !d_stricmp(&cfgpath[musiclen - 4], ".m3u"))	// if it's from an M3U playlist
-		LevelMusicPath = music_filename;
+	{
+#ifdef __SWITCH__
+		const std::string_view playlist(cfgpath.data(), musiclen);
+		const std::string_view track(music_filename, size_music_filename);
+		if (playlist.starts_with(switch_sdcard_root) && !track.starts_with(switch_sdcard_root) && !track.starts_with('~'))
+		{
+			// Resolve relative entries next to the playlist, with the usual virtual path as a fallback.
+			const auto directory = track.starts_with('/') ? "sdmc:" : playlist.substr(0, playlist.rfind('/') + 1);
+			full_filename = std::string(directory) + music_filename;
+			if (PHYSFS_exists(PHYSFSX_switch_sdcard_path(full_filename).c_str()))
+				level_music_path = full_filename.data();
+		}
+#endif
+	}
 	else											// if it's from a specified path
 	{
-		const std::size_t size_full_filename = musiclen + size_music_filename + 1;
-		full_filename = std::make_unique<char[]>(size_full_filename);
-		LevelMusicPath = full_filename.get();
-		snprintf(full_filename.get(), size_full_filename, "%s%s", cfgpath.data(), music_filename);
+		full_filename = std::string(cfgpath.data()) + music_filename;
+		level_music_path = full_filename.data();
 	}
 
-	if (!songs_play_file(LevelMusicPath, (CGameCfg.CMLevelMusicPlayOrder == LevelMusicPlayOrder::Level ? 1 : 0), (CGameCfg.CMLevelMusicPlayOrder == LevelMusicPlayOrder::Level ? nullptr : jukebox_hook_next)))
+	if (!songs_play_file(level_music_path, (CGameCfg.CMLevelMusicPlayOrder == LevelMusicPlayOrder::Level ? 1 : 0), (CGameCfg.CMLevelMusicPlayOrder == LevelMusicPlayOrder::Level ? nullptr : jukebox_hook_next)))
 	{
 		return 0;	// whoops, got an error
 	}

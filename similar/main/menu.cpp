@@ -256,12 +256,14 @@ enum class select_dir_flag : bool
 dxx_compiler_attribute_nonnull()
 static int select_file_recursive(const menu_title title, const std::array<char, PATH_MAX> &orig_path, const std::ranges::subrange<const file_extension_t *> &ext_list, select_dir_flag select_dir, ntstring<PATH_MAX - 1> &userdata);
 
+#ifndef __SWITCH__
 static window_event_result get_absolute_path(ntstring<PATH_MAX - 1> &full_path, const char *rel_path)
 {
 	if (!PHYSFSX_getRealPath(rel_path, full_path))
 		full_path.front() = 0;
 	return window_event_result::close;
 }
+#endif
 
 #define SELECT_SONG(t, s)	select_file_recursive(t, CGameCfg.CMMiscMusic[s], jukebox_exts, select_dir_flag::files_only, CGameCfg.CMMiscMusic[s])
 #endif
@@ -2270,28 +2272,30 @@ namespace dcx {
 namespace {
 
 #if DXX_USE_SDLMIXER
-struct physfsx_mounted_path
+struct browser_path
 {
+	std::array<char, PATH_MAX> path{};
+#ifndef __SWITCH__
 	/* PhysFS does not count how many times a path is mounted, and all
 	 * mount requests after the first succeed without changing state.
-	 * This flag tracks whether the path in `path` was mounted by this
-	 * instance of `physfsx_mounted_path` (=1) or if the path was
-	 * already mounted by an earlier call to PhysFS (=0).
+	 * This flag tracks whether this instance mounted `path` (=1) or it
+	 * was already mounted by an earlier call to PhysFS (=0).
 	 *
 	 * If the path was already mounted, destruction of this instance
 	 * must not unmount it.
 	 */
 	uint8_t must_unmount{0};
-	std::array<char, PATH_MAX> path;
 	uint8_t mount();
-	~physfsx_mounted_path()
+	~browser_path()
 	{
 		if (must_unmount)
 			PHYSFS_unmount(path.data());
 	}
+#endif
 };
 
-uint8_t physfsx_mounted_path::mount()
+#ifndef __SWITCH__
+uint8_t browser_path::mount()
 {
 	assert(!must_unmount);
 	const auto current_mount_point = PHYSFS_getMountPoint(path.data());
@@ -2308,6 +2312,7 @@ uint8_t physfsx_mounted_path::mount()
 		return 1;
 	}
 }
+#endif
 
 struct browser_storage
 {
@@ -2315,7 +2320,7 @@ struct browser_storage
 	// List of file extensions we're looking for (if looking for a music file many types are possible)
 	const std::ranges::subrange<const file_extension_t *> ext_range;
 	const select_dir_flag select_dir;		// Allow selecting the current directory (e.g. for Jukebox level song directory)
-	physfsx_mounted_path view_path;	// The absolute path we're currently looking at
+	browser_path view_path;	// The absolute path we're currently looking at
 	string_array_t list;
 	browser_storage(const char *orig_path, const std::ranges::subrange<const file_extension_t *> &ext_range, const select_dir_flag select_dir, const char *const sep) :
 		ext_range(ext_range), select_dir(select_dir),
@@ -2324,7 +2329,7 @@ struct browser_storage
 		list(construct_string_list(orig_path, view_path, ext_range, select_dir, sep))
 	{
 	}
-	static string_array_t construct_string_list(const char *orig_path, physfsx_mounted_path &view_path, const std::ranges::subrange<const file_extension_t *> &r, const select_dir_flag select_dir, const char *const sep);
+	static string_array_t construct_string_list(const char *orig_path, browser_path &view_path, const std::ranges::subrange<const file_extension_t *> &r, const select_dir_flag select_dir, const char *const sep);
 };
 
 struct browser : browser_storage, listbox
@@ -2339,6 +2344,7 @@ struct browser : browser_storage, listbox
 	virtual window_event_result callback_handler(const d_event &, window_event_result) override;
 };
 
+#ifndef __SWITCH__
 struct list_directory_context
 {
 	string_array_t &string_list;
@@ -2361,6 +2367,7 @@ static void list_dir_el(void *context, const char *, const char *fname)
 		)
 		c->string_list.add(fname);
 }
+#endif
 
 window_event_result browser::callback_handler(const d_event &event, window_event_result)
 {
@@ -2437,7 +2444,20 @@ window_event_result browser::callback_handler(const d_event &event, window_event
 					*p = '\0';
 			}
 			else if (citem == 1 && select_dir != select_dir_flag::files_only)
+			{
+#ifdef __SWITCH__
+				const std::string_view directory(newpath.data());
+				const bool append_separator = !directory.ends_with('/');
+				if (directory.size() + append_separator >= userdata.size())
+					return window_event_result::handled;
+				userdata.copy_if(newpath);
+				if (append_separator)
+					userdata.copy_if(directory.size(), "/");
+				return window_event_result::close;
+#else
 				return get_absolute_path(userdata, "");
+#endif
+			}
 			else
 			{
 				const std::size_t len_newpath{strlen(newpath.data())};
@@ -2467,13 +2487,30 @@ window_event_result browser::callback_handler(const d_event &event, window_event
 					(void)end_insert_item;
 					assert(end_insert_item == std::next(newpath.begin(), total_used_after_insertion));
 				}
+				else
+					return window_event_result::handled;
 			}
-			if (PHYSFS_Stat st; citem == 0 || (PHYSFS_stat(list[citem], (st = {}, &st)) && st.filetype == PHYSFS_FILETYPE_DIRECTORY))
+#ifdef __SWITCH__
+			const auto selected_path = PHYSFSX_switch_sdcard_path(newpath.data());
+			PHYSFS_Stat st{};
+			if (citem != 0 && !PHYSFS_stat(selected_path.c_str(), &st))
+				return window_event_result::handled;
+			const bool browse_directory = citem == 0 || st.filetype == PHYSFS_FILETYPE_DIRECTORY;
+#else
+			PHYSFS_Stat st{};
+			const bool browse_directory = citem == 0 || (PHYSFS_stat(list[citem], &st) && st.filetype == PHYSFS_FILETYPE_DIRECTORY);
+#endif
+			if (browse_directory)
 			{
 				// If it fails, stay in this one
 				return select_file_recursive(title, newpath, ext_range, select_dir, userdata) ? window_event_result::close : window_event_result::handled;
 			}
+#ifdef __SWITCH__
+			userdata.copy_if(newpath);
+			return window_event_result::close;
+#else
 			return get_absolute_path(userdata, list[citem]);
+#endif
 		}
 		case event_type::window_close:
 			break;
@@ -2490,7 +2527,11 @@ static int select_file_recursive(const menu_title title, const std::array<char, 
 	std::array<char, PATH_MAX> new_path;
 
 	// Check for a PhysicsFS path first, saves complication!
-	if (strncmp(orig_path, sep, strlen(sep)) && PHYSFS_exists(orig_path) && PHYSFSX_getRealPath(orig_path, new_path))
+	if (*orig_path && strncmp(orig_path, sep, strlen(sep))
+#ifdef __SWITCH__
+		&& !std::string_view(orig_path).starts_with(switch_sdcard_root)
+#endif
+		&& PHYSFS_exists(orig_path) && PHYSFSX_getRealPath(orig_path, new_path))
 		orig_path = new_path.data();
 
 	try {
@@ -2502,8 +2543,25 @@ static int select_file_recursive(const menu_title title, const std::array<char, 
 	}
 }
 
-string_array_t browser_storage::construct_string_list(const char *orig_path, physfsx_mounted_path &view_path, const std::ranges::subrange<const file_extension_t *> &ext_range, const select_dir_flag select_dir, const char *const sep)
+string_array_t browser_storage::construct_string_list(const char *orig_path, browser_path &view_path, const std::ranges::subrange<const file_extension_t *> &ext_range, const select_dir_flag select_dir, [[maybe_unused]] const char *const sep)
 {
+#ifdef __SWITCH__
+	auto directory = PHYSFSX_switch_sdcard_path(orig_path);
+	if (directory.empty())
+		directory = PHYSFSX_switch_sdcard_path(std::string(switch_sdcard_root) + (orig_path + (*orig_path == '/')));
+	for (PHYSFS_Stat st{}; !PHYSFS_stat(directory.c_str(), &st) || st.filetype != PHYSFS_FILETYPE_DIRECTORY;)
+	{
+		// An existing file starts the browser in its parent directory.
+		const auto slash = directory.rfind('/');
+		if (slash == std::string::npos)
+			throw target_path_not_mounted();
+		directory.resize(slash);
+	}
+	const auto native = std::string("sdmc:") + (directory == switch_sdcard_mount ? "/" : directory.substr(sizeof(switch_sdcard_mount) - 1));
+	if (native.size() >= view_path.path.size())
+		throw target_path_not_mounted();
+	std::copy_n(native.c_str(), native.size() + 1, view_path.path.begin());
+#else
 	view_path.path.front() = 0;
 	// Set the viewing directory to orig_path, or some parent of it
 	if (orig_path)
@@ -2545,6 +2603,7 @@ string_array_t browser_storage::construct_string_list(const char *orig_path, phy
 			throw target_path_not_mounted();
 		}
 	}
+#endif
 	string_array_t list;
 	list.add("..");		// go to parent directory
 	std::size_t tidy_offset = 1;
@@ -2553,8 +2612,19 @@ string_array_t browser_storage::construct_string_list(const char *orig_path, phy
 		++tidy_offset;
 		list.add("<this directory>");	// choose the directory being viewed
 	}
+#ifdef __SWITCH__
+	if (const PHYSFSX_uncounted_list entries{PHYSFS_enumerateFiles(directory.c_str())}; entries)
+		for (const auto entry : entries)
+		{
+			const auto child = directory + '/' + entry;
+			if (PHYSFS_Stat st{}; PHYSFS_stat(child.c_str(), &st) &&
+				(st.filetype == PHYSFS_FILETYPE_DIRECTORY || (st.filetype == PHYSFS_FILETYPE_REGULAR && PHYSFSX_checkMatchingExtension(entry, ext_range))))
+				list.add(entry);
+		}
+#else
 	list_directory_context context{list, ext_range, view_path.path};
 	PHYSFS_enumerateFilesCallback("", list_dir_el, &context);
+#endif
 	list.tidy(tidy_offset);
 	return list;
 }
