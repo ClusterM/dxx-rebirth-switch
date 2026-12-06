@@ -5658,11 +5658,18 @@ class DXXProgram(DXXCommon):
 		if user_settings.register_compile_target:
 			exe_target = self._register_program(exe_target)
 			if user_settings._enumerated_host_platform == host_platform.switch:
-				icon = env.File(os.path.join(os.environ['DEVKITPRO'], 'libnx', 'default_icon.jpg'))
+				imagemagick = env.Detect(['magick', 'convert'])
+				if not imagemagick:
+					raise SCons.Errors.UserError('Install ImageMagick (magick or convert) to build the Switch NRO icons.')
+				icon = env.Command(self.builddir.File(f'{self.target}-icon.jpg'),
+					env.File(os.path.join(self.srcdir, f'{self.target}.png')),
+					[[imagemagick, '$SOURCE', '-background', 'black', '-alpha', 'remove', '-alpha', 'off',
+						'-resize', '256x256', '-gravity', 'center', '-extent', '256x256', '-colorspace', 'sRGB',
+						'-interlace', 'none', '-strip', '-quality', '92', '$TARGET']])
 				version = f'{self.VERSION_MAJOR}.{self.VERSION_MINOR}.{self.VERSION_MICRO}'
 				nacp = env.Command(self.builddir.File(f'{self.target}.nacp'), [],
 					[['nacptool', '--create', self.PROGRAM_NAME, 'DXX-Rebirth', version, '$TARGET']])
-				env.Command(self.builddir.File(f'{self.target}.nro'), [*exe_target, *nacp, icon],
+				env.Command(self.builddir.File(f'{self.target}.nro'), [*exe_target, *nacp, *icon],
 					[['elf2nro', '${SOURCES[0]}', '$TARGET', '--nacp=${SOURCES[1]}', '--icon=${SOURCES[2]}']])
 			ToolchainInformation.show_partial_environ(env, user_settings, SCons.Script.Main.progress_display, self.program_message_prefix, append_newline='')
 		if user_settings.register_install_target:

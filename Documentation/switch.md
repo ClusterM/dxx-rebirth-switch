@@ -4,16 +4,16 @@ The two Homebrew Menu applications are independent. D1X runs Descent and D2X run
 
 ## Build and install
 
-On Linux, install devkitPro's Switch toolchain, SCons, Python 3, `pkg-config`, and the Switch portlibs. SD staging also requires Debian/Ubuntu's `freepats` package. From the repository root:
+On Linux, install devkitPro's Switch toolchain, SCons, Python 3, `pkg-config`, ImageMagick, and the Switch portlibs. SD staging also requires Debian/Ubuntu's `freepats` package. From the repository root:
 
 ```sh
 sudo dkp-pacman -S --needed switch-dev switch-sdl2 switch-sdl2_image switch-sdl2_mixer switch-physfs switch-mesa
-sudo apt-get install scons freepats
+sudo apt-get install scons imagemagick freepats
 bash scripts/switch/build.sh
 bash scripts/switch/stage-sd.sh
 ```
 
-The staging command prepares `build/switch/sd`: two NROs in their own Homebrew Menu folders, and a shared TiMidity instrument bank. Copy the contents to your SD card. The package does not contain either game's retail files. Keep the `switch/dxx-rebirth/timidity` directory on the card for MIDI playback.
+The build embeds a Homebrew Menu icon in each NRO using the PNG in the corresponding game's source directory. The staging command puts both NROs in their own Homebrew Menu folders under `build/switch/sd` and adds a shared TiMidity instrument bank. Copy the contents to your SD card. The package does not contain either game's retail files. Keep the `switch/dxx-rebirth/timidity` directory on the card for MIDI playback.
 
 Install your own game data under `switch/dxx-rebirth/d1/` and/or `switch/dxx-rebirth/d2/`. For PC retail installations, the following copies just the relevant assets (including optional Descent II movies) and leaves the source installations untouched:
 
