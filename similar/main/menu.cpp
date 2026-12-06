@@ -2375,6 +2375,23 @@ window_event_result browser::callback_handler(const d_event &event, window_event
 	const char *sep = PHYSFS_getDirSeparator();
 	switch (event.type)
 	{
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+		case event_type::joystick_button_down:
+			switch (event_joystick_get_button(event))
+			{
+				case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:
+					return event_keycommand_send(KEY_HOME);
+				case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:
+					return event_keycommand_send(KEY_END);
+				case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
+					return event_keycommand_send(KEY_PAGEUP);
+				case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
+					return event_keycommand_send(KEY_PAGEDOWN);
+				default:
+					break;
+			}
+			break;
+#endif
 #ifdef _WIN32
 		case event_type::key_command:
 		{
