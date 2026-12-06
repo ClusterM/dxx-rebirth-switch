@@ -27,7 +27,9 @@ Copy that combined tree to your **own** card, not into a distributable archive. 
 
 ## Testing
 
-The accelerated renderer uses SDL2 with an explicit OpenGL ES 1.1 context. The [fixed-function probe](../scripts/switch/gl-probe/README.md) passed at 1280×720 in Ryujinx with both ES 1.1 and an explicitly requested desktop compatibility profile. Merely asking for version 2.1 without setting the profile returned ES 3.2 and a black frame. The port uses ES 1.1 because the existing engine path links directly against the Switch Mesa portlib.
+The accelerated renderer uses SDL2 with an explicit OpenGL ES 1.1 context. On Switch, the game takes its resolution from the system display mode at startup and checks for changes while running. Change the TV resolution in System Settings; there is no resolution or window mode picker in the Switch build. If the system query is unavailable, startup and dock transitions fall back to 1280×720 in handheld mode and 1920×1080 in docked mode.
+
+The [fixed-function probe](../scripts/switch/gl-probe/README.md) passed at 1280×720 in Ryujinx with both ES 1.1 and an explicitly requested desktop compatibility profile. Merely asking for version 2.1 without setting the profile returned ES 3.2 and a black frame. The port uses ES 1.1 because the existing engine path links directly against the Switch Mesa portlib.
 
 For a separate Ryujinx 1.4 test profile, create a fresh directory and point its virtual SD card at the staged test tree. This does not change the emulator's normal profile:
 
@@ -39,6 +41,8 @@ Ryujinx --no-gui --root-data-dir "$PWD/build/switch/ryujinx" \
 ```
 
 Run `d2x-rebirth.nro` the same way.
+
+For a display regression test in Ryujinx 1.4, launch once with `--disable-docked-mode` and once without it. Check the `Switch drawable` line in the game's `saves/gamelog.txt` or the dimensions of an in-game screenshot (the host emulator window can stay the same size). The Switch game produced 1920×1080 docked and 1280×720 handheld in Ryujinx. A diagnostic build that substituted the system API's return values also resized from 1920×1080 to 720×480 in a level and back to 1280×720 with the automap open. On hardware, test dock/undock with the game open and compare a fixed TV resolution with Automatic in System Settings.
 
 **Verified in Ryujinx 1.4.0 with PC retail data:** both games created a pilot using the emulated keyboard, rendered the first level, responded to flight controls and mouse fire, and loaded a saved game in a new emulator process. The staged FreePats bank was present during the audio tests; no external MIDI player or pre-rendered music files were used.
 

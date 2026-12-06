@@ -23,6 +23,7 @@
 #include "cmd.h"
 #include "config.h"
 #include "inferno.h"
+#include "switch-display.h"
 
 #include "joy.h"
 #include "args.h"
@@ -51,8 +52,13 @@ static void windowevent_handler(const SDL_WindowEvent &windowevent)
 	{
 		case SDL_WINDOWEVENT_SIZE_CHANGED:
 			{
+#if defined(__SWITCH__) && DXX_USE_OGL
+				if (g_pRebirthSDLMainWindow && windowevent.windowID == SDL_GetWindowID(g_pRebirthSDLMainWindow))
+					switch_resize_game_screen(*g_pRebirthSDLMainWindow);
+#else
 				const d_window_size_event e{windowevent.data1, windowevent.data2};
 				event_send(e);
+#endif
 				break;
 			}
 	}
@@ -88,6 +94,10 @@ window_event_result event_poll()
 		std::array<SDL_Event, 128> events;
 
 		SDL_PumpEvents();
+#ifdef __SWITCH__
+		if (g_pRebirthSDLMainWindow)
+			switch_update_display_window(*g_pRebirthSDLMainWindow);
+#endif
 #if SDL_MAJOR_VERSION == 1
 		const auto peep = SDL_PeepEvents(events.data(), events.size(), SDL_GETEVENT, SDL_ALLEVENTS);
 #elif SDL_MAJOR_VERSION == 2
