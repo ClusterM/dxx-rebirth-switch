@@ -32,6 +32,7 @@ Copy that combined tree to your **own** card. Either `--d1` or `--d2` may be omi
 - In **Options → Controls → Customize Joystick**, press **A** to start a binding, **X** to clear it, or hold **−** and press **X** to reset the screen's bindings. While assigning an input, press **−** to cancel. If you have a pilot from the keyboard-and-mouse build, check **Use joystick** in Controls and reset the joystick bindings to load the Switch defaults.
 - The default left stick controls thrust and sideways movement. The right stick turns and pitches. **L/R** roll, **ZR/ZL** fire the primary and secondary weapons, and D-pad down opens the map. D-pad left and right cycle primary and secondary weapons. Both mouse and joystick input are enabled for new Switch pilots when the controller initializes.
 - **X** opens the delete prompt for the selected pilot or demo. Hold **−** and press **X** to open the high-score reset prompt. In the weapon priority lists, hold **X** while pressing D-pad up or down to move one row, and left or right to move to the first or last row. The existing USB shortcuts also cover demo format conversion and Descent II marker deletion.
+- During demo playback, the D-pad and left stick act as arrow keys. Up resumes playback, down pauses, and left or right steps one frame. Hold **L** with left or right to rewind or fast-forward. Hold **R** with left or right to jump to the beginning or end. **−** exits playback.
 
 ## Testing
 
