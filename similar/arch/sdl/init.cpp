@@ -87,6 +87,12 @@ arch_atexit arch_init()
 	/* Support the Alt+Shift+F4 hotkey for renaming the Guide-Bot
 	 */
 	SDL_SetHint(SDL_HINT_WINDOWS_NO_CLOSE_ON_ALT_F4, "1");
+#ifdef __SWITCH__
+	// Switch SDL polls USB keyboard and mouse only while text input is
+	// inactive. Game text fields use the same HID key events as gameplay.
+	SDL_StopTextInput();
+	SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SCALING, "0");
+#endif
 #endif
 
 	key_init();

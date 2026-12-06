@@ -13,11 +13,26 @@
 #include "window.h"
 #include "event.h"
 #include "messagebox.h"
+#ifdef __SWITCH__
+#include <cstring>
+extern "C" {
+#include <switch/applets/error.h>
+#include <switch/kernel/svc.h>
+}
+#endif
 
 namespace dcx {
 
 static void display_sdl_alert(const char *message, int error)
 {
+#ifdef __SWITCH__
+	// SDL2 has no message-box backend on this target. Report boot errors
+	// even when the video window and PhysicsFS log do not exist yet.
+	svcOutputDebugString(message, std::strlen(message));
+	ErrorApplicationConfig config;
+	if (R_SUCCEEDED(errorApplicationCreate(&config, error ? "DXX-Rebirth could not continue." : "DXX-Rebirth warning", message)))
+		errorApplicationShow(&config);
+#else
 	window	*wind;
 
 	// Handle Descent's windows properly
@@ -35,6 +50,7 @@ static void display_sdl_alert(const char *message, int error)
 
 	if (!error && fullscreen)
 		gr_toggle_fullscreen();
+#endif
 }
 
 void msgbox_warning(const std::span<const char> message)

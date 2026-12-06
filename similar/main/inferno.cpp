@@ -94,7 +94,7 @@ char copyright[] = "DESCENT II  COPYRIGHT (C) 1994-1996 PARALLAX SOFTWARE CORPOR
 #endif
 #include "event.h"
 #include "rbaudio.h"
-#if DXX_WORDS_NEED_ALIGNMENT
+#if DXX_WORDS_NEED_ALIGNMENT && defined(__linux__)
 #include <sys/prctl.h>
 #endif
 #if DXX_USE_EDITOR
@@ -479,7 +479,9 @@ static int main(int argc, char *argv[])
 #endif
 	if (!descent_hog)
 	{
-#if defined(__unix__) && !defined(__APPLE__)
+#if defined(__SWITCH__)
+#define DXX_HOGFILE_PROGRAM_DATA_DIRECTORY "\tsdmc:/switch/dxx-rebirth/d" DXX_NAME_NUMBER "\n"
+#elif defined(__unix__) && !defined(__APPLE__)
 #define DXX_HOGFILE_PROGRAM_DATA_DIRECTORY	\
 			      "\t$HOME/.d" DXX_NAME_NUMBER "x-rebirth\n"	\
 					DXX_HOGFILE_SHAREPATH_INDENTED
@@ -781,8 +783,17 @@ static int main(int argc, char *argv[])
 
 int main(int argc, char *argv[])
 {
+#ifdef __SWITCH__
+	char executable[] = "dxx-rebirth.nro";
+	char *fallback_args[]{executable, nullptr};
+	if (argc < 1 || !argv || !argv[0])
+	{
+		argc = 1;
+		argv = fallback_args;
+	}
+#endif
 	mem_init();
-#if DXX_WORDS_NEED_ALIGNMENT
+#if DXX_WORDS_NEED_ALIGNMENT && defined(__linux__)
 	prctl(PR_SET_UNALIGN, PR_UNALIGN_NOPRINT, 0, 0, 0);
 #endif
 #ifdef WIN32

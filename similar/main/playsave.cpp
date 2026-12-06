@@ -261,6 +261,9 @@ void new_player_config()
 	PlayerCfg.ControlType = game_controller_found
 		? CONTROL_USING_JOYSTICK  // Enable joystick by default for SDL2 GameController
 		: 0; // Assume keyboard
+#ifdef __SWITCH__
+	PlayerCfg.ControlType |= CONTROL_USING_MOUSE;
+#endif
 #if DXX_MAX_JOYSTICKS && SDL_MAJOR_VERSION == 2
 	if (game_controller_found)
 		PlayerCfg.KeySettings.Joystick = DefaultKeySettingsGameController;

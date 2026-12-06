@@ -11,6 +11,7 @@
  */
 
 #include <cstdlib>
+#include <string>
 #if !defined(_MSC_VER)
 #include <sys/param.h>
 #endif
@@ -178,7 +179,13 @@ static void setup_osx_resource_path()
 // The user directory is searched first.
 bool PHYSFSX_init(int argc, char *argv[])
 {
+#ifdef __SWITCH__
+	// The Switch backend uses getcwd when argv0 is null. Standalone NRO
+	// launchers do not necessarily pass an executable path with a slash.
+	if (!PHYSFS_init(nullptr))
+#else
 	if (!PHYSFS_init(argv[0]))
+#endif
 		Error("Failed to init PhysFS: %s", PHYSFS_getLastError());
 	PHYSFS_permitSymbolicLinks(1);
 	const auto base_dir{PHYSFS_getBaseDir()};
@@ -186,7 +193,19 @@ bool PHYSFSX_init(int argc, char *argv[])
 	chdir(base_dir);	// make sure relative hogdir paths work
 #endif
 
-#if DXX_ENABLE_ENVIRONMENT_VARIABLE_DXX_REBIRTH_HOME
+#ifdef __SWITCH__
+#if DXX_BUILD_DESCENT == 1
+	constexpr char game_dir[] = "switch/dxx-rebirth/d1";
+#else
+	constexpr char game_dir[] = "switch/dxx-rebirth/d2";
+#endif
+	const std::string data_dir{std::string("sdmc:/") + game_dir};
+	const auto user_dir = data_dir + "/saves";
+	if (!PHYSFS_setWriteDir("sdmc:/") || !PHYSFS_mkdir((std::string(game_dir) + "/saves").c_str())
+		|| !PHYSFS_setWriteDir(user_dir.c_str()) || !PHYSFS_mount(user_dir.c_str(), nullptr, 0)
+		|| !PHYSFS_mount(data_dir.c_str(), nullptr, 1))
+		Error("Cannot open Switch game directory %s: %s", data_dir.c_str(), PHYSFS_getLastError());
+#elif DXX_ENABLE_ENVIRONMENT_VARIABLE_DXX_REBIRTH_HOME
 #if DXX_BUILD_DESCENT == 1
 #define DESCENT_PATH_NUMBER	"1"
 #elif DXX_BUILD_DESCENT == 2
@@ -202,11 +221,15 @@ bool PHYSFSX_init(int argc, char *argv[])
 #undef DXX_FALLBACK_HOME_PATH
 #undef DXX_HOME_ENVIRONMENT_VARIABLE
 #endif
+#ifndef __SWITCH__
 	con_printf(CON_DEBUG, "PHYSFS: temporarily append base directory \"%s\" to search path", base_dir);
 	PHYSFS_mount(base_dir, nullptr, 1);
+#endif
 	if (!InitArgs(std::span(argv, argc).template subspan<1>()))
 		return false;
+#ifndef __SWITCH__
 	PHYSFS_unmount(base_dir);
+#endif
 
 	setup_final_fallback_write_directory(base_dir);
 	setup_hogdir_path();

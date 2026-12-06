@@ -46,6 +46,7 @@ host_platform = enum.Enum('host_platform', (
 	'haiku1',
 	'linux',
 	'openbsd',
+	'switch',
 	'win32',
 	'win64',
 	))
@@ -1338,7 +1339,7 @@ int main(int argc,char**argv)
 					# v is 'NAME' for -DNAME
 					# v is ('NAME', 'VALUE') for -DNAME=VALUE
 					d = (v, None) if isinstance(v, str) else v
-					if d[0] in ('_REENTRANT',):
+					if d[0] in ('_REENTRANT', '__SWITCH__'):
 						# Blacklist defines that must not be moved to the
 						# configuration header.
 						append_CPPDEFINE(v)
@@ -1774,7 +1775,7 @@ static void terminate_handler()
 	def check_libSDL2(self,context,_guess_flags={
 			'LIBS' : ['SDL2'] if sys.platform != 'darwin' else [],
 		}):
-		if not self.user_settings.opengl:
+		if not self.user_settings.opengl and self.user_settings._enumerated_host_platform != host_platform.switch:
 			raise SCons.Errors.StopError('Rebirth does not support SDL2 without OpenGL.  Set opengl=1 or sdl2=0.')
 		self._check_libSDL(context, '2', _guess_flags)
 
@@ -3770,11 +3771,13 @@ class DXXCommon(LazyObjectConstructor):
 			return self.debug
 		# automatic setup for raspberrypi
 		def default_opengles(self):
+			if self.host_platform == host_platform.switch.name:
+				return self.opengl
 			if self.raspberrypi in ('yes',):
 				return True
 			return False
 		def default_sdl2(self):
-			if self.raspberrypi in ('mesa',) or self.host_platform == host_platform.darwin.name:
+			if self.raspberrypi in ('mesa',) or self.host_platform in (host_platform.darwin.name, host_platform.switch.name):
 				return True
 			return False
 		@classmethod
@@ -3800,6 +3803,8 @@ class DXXCommon(LazyObjectConstructor):
 				return False
 			return self.opengl and not self.opengles
 		def selected_OGLES_LIB(self):
+			if self.host_platform == host_platform.switch.name:
+				return 'GLESv1_CM'
 			if self.raspberrypi == 'yes':
 				return 'brcmGLESv2'
 			return self.default_OGLES_LIB
@@ -4354,6 +4359,28 @@ class DXXCommon(LazyObjectConstructor):
 				LIBS = ['network'],
 			)
 
+	class SwitchPlatformSettings(_PlatformSettings):
+		@property
+		def ogllibs(self):
+			return [self.user_settings.opengles_lib, self.user_settings.egl_lib] if self.user_settings.opengles else ['GL', 'GLU']
+
+		def adjust_environment(self,program,env):
+			dkp = os.environ['DEVKITPRO']
+			nx = os.path.join(dkp, 'libnx')
+			ports = os.path.join(dkp, 'portlibs', 'switch')
+			env.Append(
+				CPPDEFINES = ['__SWITCH__'],
+				CPPFLAGS = ['-isystem', os.path.join(nx, 'include')],
+				CPPPATH = [os.path.join(ports, 'include')],
+				CXXFLAGS = ['-march=armv8-a+crc+crypto', '-mtune=cortex-a57', '-mtp=soft', '-ftls-model=local-exec', '-fPIE', '-ffunction-sections', '-fdata-sections'],
+				LINKFLAGS = ['-specs=' + os.path.join(nx, 'switch.specs')],
+				LIBPATH = [os.path.join(ports, 'lib'), os.path.join(nx, 'lib')],
+				LIBS = ['nx'],
+			)
+			# Switch portlibs are static and have cyclic dependencies.
+			env['_LIBFLAGS'] = '-Wl,--start-group ' + env['_LIBFLAGS'] + ' -Wl,--end-group'
+			env.Replace(PROGSUFFIX='.elf')
+
 	def __init__(self,user_settings,__program_instance=itertools.count(1)):
 		self.program_instance = next(__program_instance)
 		self.user_settings = user_settings
@@ -4820,6 +4847,8 @@ class DXXCommon(LazyObjectConstructor):
 				return cls.DarwinPlatformSettings
 			case host_platform.haiku1:
 				return cls.HaikuPlatformSettings
+			case host_platform.switch:
+				return cls.SwitchPlatformSettings
 			case host_platform.linux | host_platform.freebsd | host_platform.openbsd:
 				return cls.LinuxPlatformSettings
 			case host_platform.win32 | host_platform.win64:
@@ -5145,6 +5174,11 @@ class DXXArchive(DXXCommon):
 	class DarwinPlatformSettings(DXXCommon.DarwinPlatformSettings):
 		get_platform_objects = LazyObjectConstructor.create_lazy_object_getter((
 			'common/arch/cocoa/messagebox.mm',
+		))
+
+	class SwitchPlatformSettings(DXXCommon.SwitchPlatformSettings):
+		get_platform_objects = LazyObjectConstructor.create_lazy_object_getter((
+			'common/arch/sdl/messagebox.cpp',
 		))
 
 	class LinuxPlatformSettings(DXXCommon.LinuxPlatformSettings):
@@ -5623,6 +5657,13 @@ class DXXProgram(DXXCommon):
 		exe_target = self.builddir.File(exe_target)
 		if user_settings.register_compile_target:
 			exe_target = self._register_program(exe_target)
+			if user_settings._enumerated_host_platform == host_platform.switch:
+				icon = env.File(os.path.join(os.environ['DEVKITPRO'], 'libnx', 'default_icon.jpg'))
+				version = f'{self.VERSION_MAJOR}.{self.VERSION_MINOR}.{self.VERSION_MICRO}'
+				nacp = env.Command(self.builddir.File(f'{self.target}.nacp'), [],
+					[['nacptool', '--create', self.PROGRAM_NAME, 'DXX-Rebirth', version, '$TARGET']])
+				env.Command(self.builddir.File(f'{self.target}.nro'), [*exe_target, *nacp, icon],
+					[['elf2nro', '${SOURCES[0]}', '$TARGET', '--nacp=${SOURCES[1]}', '--icon=${SOURCES[2]}']])
 			ToolchainInformation.show_partial_environ(env, user_settings, SCons.Script.Main.progress_display, self.program_message_prefix, append_newline='')
 		if user_settings.register_install_target:
 			bundledir = self._register_install(self.shortname, exe_target)

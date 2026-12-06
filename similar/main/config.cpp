@@ -280,10 +280,17 @@ void ReadConfigFile(CCfg &CGameCfg, Cfg &GameCfg)
 	CGameCfg.GammaLevel = 0;
 	GameCfg.LastPlayer = {};
 	CGameCfg.LastMission = "";
+#if defined(__SWITCH__) && DXX_USE_OGL
+	CGameCfg.ResolutionX = 1280;
+	CGameCfg.ResolutionY = 720;
+	CGameCfg.AspectX = 9;
+	CGameCfg.AspectY = 16;
+#else
 	CGameCfg.ResolutionX = 1024;
 	CGameCfg.ResolutionY = 768;
 	CGameCfg.AspectX = 3;
 	CGameCfg.AspectY = 4;
+#endif
 	CGameCfg.WindowMode = false;
 #if DXX_USE_OGL
 	CGameCfg.TexFilt = opengl_texture_filter::classic;

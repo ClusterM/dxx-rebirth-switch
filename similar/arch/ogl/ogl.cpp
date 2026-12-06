@@ -61,6 +61,10 @@
 #include "gauges.h"
 #include "object.h"
 #include "args.h"
+#ifdef __SWITCH__
+#include "mouse.h"
+#include <SDL_mouse.h>
+#endif
 
 #include "compiler-range_for.h"
 #include "d_levelstate.h"
@@ -1436,6 +1440,21 @@ void gr_flip(void)
 	}
 
 	ogl_do_palfx();
+#ifdef __SWITCH__
+	// The Switch SDL video driver has no system cursor.
+	if (SDL_ShowCursor(SDL_QUERY) == SDL_ENABLE)
+	{
+		const auto [x, y, z] = mouse_get_pos();
+		auto &canvas = grd_curscreen->sc_canvas;
+		const auto black = gr_find_closest_color(0, 0, 0);
+		const auto white = gr_find_closest_color(63, 63, 63);
+		ogl_ulinec(canvas, x, y, x, y + 14, black);
+		ogl_ulinec(canvas, x, y + 14, x + 9, y + 10, black);
+		ogl_ulinec(canvas, x + 9, y + 10, x, y, black);
+		ogl_ulinec(canvas, x + 1, y + 2, x + 1, y + 11, white);
+		ogl_ulinec(canvas, x + 1, y + 2, x + 7, y + 9, white);
+	}
+#endif
 	ogl_swap_buffers_internal();
 	glClear(GL_COLOR_BUFFER_BIT);
 }
