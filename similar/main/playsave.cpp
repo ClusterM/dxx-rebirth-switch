@@ -35,6 +35,9 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include <errno.h>
 #include <ctype.h>
 #include <inttypes.h>
+#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
+#include <charconv>
+#endif
 
 #include "dxxerror.h"
 #include "strutil.h"
@@ -144,6 +147,10 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #define DEADZONE_NAME_TEXT	"deadzone"
 #define DEADZONE_VALUE_TEXT	"%d"
 #define JOYSTICK_HEADER_TEXT	"[joystick]"
+#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
+#define ACCELEROMETER_AY_ENABLED_TEXT "accelerometer_ay_enabled"
+#define ACCELEROMETER_AY_ZERO_TEXT "accelerometer_ay_zero_mdeg"
+#endif
 #define MOUSE_HEADER_TEXT	"[mouse]"
 #define MOUSE_FLIGHTSIM_NAME_TEXT	"flightsim"
 #define MOUSE_FLIGHTSIM_VALUE_TEXT	"%d"
@@ -263,6 +270,9 @@ void new_player_config()
 		: 0; // Assume keyboard
 #ifdef __SWITCH__
 	PlayerCfg.ControlType |= CONTROL_USING_MOUSE;
+#if DXX_MAX_AXES_PER_JOYSTICK
+	PlayerCfg.Accelerometer = {};
+#endif
 #endif
 #if DXX_MAX_JOYSTICKS && SDL_MAJOR_VERSION == 2
 	if (game_controller_found)
@@ -373,6 +383,18 @@ static void print_pattern_array(PHYSFS_File *fout, const char *name, const std::
 		PHYSFSX_printf(fout,"%s%" DXX_PRI_size_type "=%d\n", name, i, array[i]);
 }
 
+#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
+static std::optional<int> read_accelerometer_zero(const char *const text)
+{
+	int value;
+	const auto end = text + strlen(text);
+	const auto [ptr, ec] = std::from_chars(text, end, value);
+	if (ec != std::errc{} || ptr != end || value < 0 || value >= switch_accelerometer_turn_mdeg)
+		return {};
+	return value;
+}
+#endif
+
 static const char *splitword(char *line, char c)
 {
 	char *p = strchr(line, c);
@@ -436,6 +458,18 @@ static void read_player_dxx(const char *filename)
 				const char *value=splitword(line,'=');
 				if (!value)
 					continue;
+#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
+				if (!strcmp(line, ACCELEROMETER_AY_ENABLED_TEXT))
+				{
+					PlayerCfg.Accelerometer.ay_enabled = !strcmp(value, "1");
+					continue;
+				}
+				if (!strcmp(line, ACCELEROMETER_AY_ZERO_TEXT))
+				{
+					PlayerCfg.Accelerometer.ay_zero_mdeg = read_accelerometer_zero(value);
+					continue;
+				}
+#endif
 				convert_pattern_array(SENSITIVITY_NAME_TEXT, PlayerCfg.JoystickSens, line, value) ||
 				convert_pattern_array(LINEAR_NAME_TEXT, PlayerCfg.JoystickLinear, line, value) ||
 				convert_pattern_array(SPEED_NAME_TEXT, PlayerCfg.JoystickSpeed, line, value) ||
@@ -640,6 +674,10 @@ static void read_player_dxx(const char *filename)
 			}
 		}
 	}
+#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
+	if (!PlayerCfg.Accelerometer.ay_zero_mdeg)
+		PlayerCfg.Accelerometer.ay_enabled = false;
+#endif
 }
 }
 
@@ -846,6 +884,12 @@ static int write_player_dxx(const char *filename)
 		print_pattern_array(fout, LINEAR_NAME_TEXT, PlayerCfg.JoystickLinear);
 		print_pattern_array(fout, SPEED_NAME_TEXT, PlayerCfg.JoystickSpeed);
 		print_pattern_array(fout, DEADZONE_NAME_TEXT, PlayerCfg.JoystickDead);
+#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
+	const auto &accelerometer = PlayerCfg.Accelerometer;
+	PHYSFSX_printf(fout, ACCELEROMETER_AY_ENABLED_TEXT "=%d\n", accelerometer.ay_enabled);
+	if (accelerometer.ay_zero_mdeg)
+		PHYSFSX_printf(fout, ACCELEROMETER_AY_ZERO_TEXT "=%d\n", *accelerometer.ay_zero_mdeg);
+#endif
 		PHYSFSX_puts_literal(fout,
 							END_TEXT "\n"
 							MOUSE_HEADER_TEXT "\n"

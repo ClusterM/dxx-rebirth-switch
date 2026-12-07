@@ -1689,6 +1689,15 @@ class input_config_menu_items
 #define DXX_INPUT_CONFIG_JOYSTICK_AXIS_ITEM(I)
 #endif
 
+#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
+#define DXX_INPUT_CONFIG_ACCELEROMETER(VERB) \
+	DXX_MENUITEM(VERB, CHECK, "Enable 2nd accelerometer", opt_enable_ay, PlayerCfg.Accelerometer.ay_enabled) \
+	DXX_MENUITEM(VERB, MENU, "Reset zero position", opt_reset_ay_zero) \
+	DXX_MENUITEM(VERB, TEXT, "", opt_label_blank_accelerometer)
+#else
+#define DXX_INPUT_CONFIG_ACCELEROMETER(VERB)
+#endif
+
 #define DXX_INPUT_CONFIG_MENU(VERB)	\
 	DXX_INPUT_CONFIG_JOYSTICK_ITEM(DXX_MENUITEM(VERB, CHECK, "Use joystick", opt_ic_usejoy, PlayerCfg.ControlType & CONTROL_USING_JOYSTICK))	\
 	DXX_MENUITEM(VERB, CHECK, "Use mouse", opt_ic_usemouse, PlayerCfg.ControlType & CONTROL_USING_MOUSE)	\
@@ -1698,6 +1707,7 @@ class input_config_menu_items
 	DXX_MENUITEM(VERB, MENU, "Customize Mouse", opt_ic_confmouse)	\
 	DXX_MENUITEM(VERB, MENU, "Customize Weapon Keys", opt_ic_confweap)	\
 	DXX_MENUITEM(VERB, TEXT, "", opt_label_blank_customize)	\
+	DXX_INPUT_CONFIG_ACCELEROMETER(VERB) \
 	DXX_MENUITEM(VERB, TEXT, "Mouse Control Type:", opt_label_mouse_control_type)	\
 	DXX_MENUITEM(VERB, RADIO, "Normal", opt_mouse_control_normal, PlayerCfg.MouseFlightSim == 0, optgrp_mouse_control_type)	\
 	DXX_MENUITEM(VERB, RADIO, "FlightSim", opt_mouse_control_flightsim, PlayerCfg.MouseFlightSim == 1, optgrp_mouse_control_type)	\
@@ -1741,8 +1751,18 @@ public:
 	input_config_menu_items()
 	{
 		DXX_INPUT_CONFIG_MENU(ADD);
+#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
+		update_ay_reset_item();
+#endif
 	}
+#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
+	void update_ay_reset_item()
+	{
+		m[opt_reset_ay_zero].type = PlayerCfg.Accelerometer.ay_enabled ? nm_type::menu : nm_type::text;
+	}
+#endif
 #undef DXX_INPUT_CONFIG_MENU
+#undef DXX_INPUT_CONFIG_ACCELEROMETER
 #undef DXX_INPUT_CONFIG_JOYSTICK_AXIS_ITEM
 #undef DXX_INPUT_CONFIG_JOYSTICK_ITEM
 };
@@ -1758,8 +1778,30 @@ struct input_config_menu : input_config_menu_items, newmenu
 		newmenu(menu_title{nullptr}, menu_subtitle{TXT_CONTROLS}, menu_filename{nullptr}, tiny_mode_flag::normal, tab_processing_flag::ignore, adjusted_citem::create(m, opt_ic_confkey), src)
 	{
 	}
+#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
+	void reset_ay_zero_position();
+#endif
 	virtual window_event_result event_handler(const d_event &event) override;
 };
+
+#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
+void input_config_menu::reset_ay_zero_position()
+{
+	const auto zero = switch_capture_ay_zero();
+	auto &config = PlayerCfg.Accelerometer;
+	if (zero)
+	{
+		config.ay_enabled = true;
+		config.ay_zero_mdeg = zero;
+		switch_configure_accelerometer(config);
+	}
+	m[opt_enable_ay].value = config.ay_enabled;
+	update_ay_reset_item();
+	nm_messagebox_str(menu_title{nullptr}, {TXT_OK}, menu_subtitle{zero ?
+		"AY zero position saved.\nReset it whenever you change your grip." :
+		"Could not set AY zero position.\nHold the controller steady and try again."});
+}
+#endif
 
 window_event_result input_config_menu::event_handler(const d_event &event)
 {
@@ -1789,6 +1831,20 @@ window_event_result input_config_menu::event_handler(const d_event &event)
 				else
 					PlayerCfg.ControlType &= ~flag;
 			}
+#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
+			if (citem == opt_enable_ay)
+			{
+				if (items[citem].value)
+					reset_ay_zero_position();
+				else
+				{
+					PlayerCfg.Accelerometer.ay_enabled = false;
+					switch_configure_accelerometer(PlayerCfg.Accelerometer);
+					update_ay_reset_item();
+				}
+				return window_event_result::handled;
+			}
+#endif
 			if (citem == opt_mouse_control_normal)
 				PlayerCfg.MouseFlightSim = 0;
 			if (citem == opt_mouse_control_flightsim)
@@ -1824,6 +1880,14 @@ window_event_result input_config_menu::event_handler(const d_event &event)
 		case event_type::newmenu_selected:
 		{
 			const auto citem = static_cast<const d_select_event &>(event).citem;
+#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
+			if (citem == opt_reset_ay_zero)
+			{
+				if (PlayerCfg.Accelerometer.ay_enabled)
+					reset_ay_zero_position();
+				return window_event_result::handled;
+			}
+#endif
 			if (citem == opt_ic_confkey)
 				kconfig(kconfig_type::keyboard);
 #if DXX_MAX_JOYSTICKS

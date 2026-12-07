@@ -20,6 +20,14 @@
 #include <array>
 #ifdef __SWITCH__
 #include "window.h"
+#if DXX_MAX_AXES_PER_JOYSTICK
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+extern "C" {
+#include <switch/runtime/pad.h>
+}
+#endif
 #endif
 #include "key.h"
 #include "dxxerror.h"
@@ -215,6 +223,106 @@ constexpr auto gc_key_map{[]() {
 
 static std::array<int, GC_NUM_AXES> gc_axis_values{};
 
+static window_event_result gc_send_axis_event(const unsigned axis, const int value)
+{
+	d_event_joystick_moved event{event_type::joystick_moved};
+	event.axis = axis;
+	event.value = value;
+	return event_send(event);
+}
+
+#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
+static_assert(switch_accelerometer_ay < JOY_MAX_AXES);
+
+PadState accelerometer_pad{};
+HidSixAxisSensorHandle accelerometer_handle{};
+bool accelerometer_started{};
+Uint64 accelerometer_retry_at{};
+switch_accelerometer_config accelerometer_config{};
+std::array<std::optional<int>, 2> accelerometer_last_axes{};
+constexpr float radians_to_degrees{180.f / std::numbers::pi_v<float>};
+
+static HidSixAxisSensorHandle switch_find_accelerometer()
+{
+	padUpdate(&accelerometer_pad);
+	const auto id = padIsHandheld(&accelerometer_pad) ? HidNpadIdType_Handheld : HidNpadIdType_No1;
+	if (!padIsNpadActive(&accelerometer_pad, id))
+		return {};
+	const auto style = id == HidNpadIdType_Handheld ? HidNpadStyleTag_NpadHandheld :
+		static_cast<HidNpadStyleTag>(hidGetNpadStyleSet(id) & HidNpadStyleSet_NpadStandard);
+	if (!style)
+		return {};
+	const bool paired = style == HidNpadStyleTag_NpadJoyDual;
+	std::array<HidSixAxisSensorHandle, 2> handles{};
+	if (R_FAILED(hidGetSixAxisSensorHandles(handles.data(), paired ? 2 : 1, id, style)))
+		return {};
+	const bool use_right = paired && (padGetAttributes(&accelerometer_pad) & HidNpadAttribute_IsRightConnected);
+	return handles[use_right];
+}
+
+static void switch_stop_accelerometer()
+{
+	if (accelerometer_started)
+		hidStopSixAxisSensor(accelerometer_handle);
+	accelerometer_started = false;
+	accelerometer_handle = {};
+	accelerometer_retry_at = 0;
+}
+
+static std::optional<HidVector> switch_read_acceleration()
+{
+	const auto handle = num_controllers ? switch_find_accelerometer() : HidSixAxisSensorHandle{};
+	if (handle.type_value != accelerometer_handle.type_value)
+	{
+		switch_stop_accelerometer();
+		accelerometer_handle = handle;
+	}
+	if (!handle.type_value)
+		return {};
+	if (!accelerometer_started)
+	{
+		const auto now = SDL_GetTicks64();
+		if (now < accelerometer_retry_at)
+			return {};
+		if (R_FAILED(hidStartSixAxisSensor(handle)))
+		{
+			accelerometer_retry_at = now + 1000;
+			return {};
+		}
+		accelerometer_started = true;
+	}
+	HidSixAxisSensorState state{};
+	if (!hidGetSixAxisSensorStates(handle, &state, 1) || !(state.attributes & HidSixAxisSensorAttribute_IsConnected))
+		return {};
+	return state.acceleration;
+}
+
+static std::optional<float> switch_ay_angle(const HidVector &sample)
+{
+	if (!std::isfinite(sample.y) || !std::isfinite(sample.z) || std::hypot(sample.y, sample.z) < .1f)
+		return {};
+	return std::atan2(sample.z, sample.y) * radians_to_degrees;
+}
+
+static int switch_tilt_to_axis(const float degrees)
+{
+	return std::min(127, static_cast<int>(std::lround(std::clamp(degrees / 45.f, -1.f, 1.f) * 128.f)));
+}
+
+static int switch_ax_value(const float x)
+{
+	return std::isfinite(x) ? switch_tilt_to_axis(std::asin(std::clamp(x, -1.f, 1.f)) * radians_to_degrees) : 0;
+}
+
+static int switch_ay_value(const HidVector &sample)
+{
+	if (accelerometer_config.ay_enabled && accelerometer_config.ay_zero_mdeg)
+		if (const auto angle = switch_ay_angle(sample))
+			return switch_tilt_to_axis(std::remainder(*accelerometer_config.ay_zero_mdeg / 1000.f - *angle, 360.f));
+	return 0;
+}
+#endif
+
 static void gc_load_controller_db()
 {
 	// Try to load gamecontrollerdb.txt from PhysFS search path
@@ -333,6 +441,10 @@ constexpr gamecontroller_axis_text_array gamecontroller_axis_text{
 			SDL_CONTROLLER_AXIS_TRIGGERRIGHT
 			})
 			r[i] = gc_axis_name(i);
+#ifdef __SWITCH__
+		r[switch_accelerometer_ax] = {{'A', 'X', '\0'}};
+		r[switch_accelerometer_ay] = {{'A', 'Y', '\0'}};
+#endif
 		return r;
 	}()
 };
@@ -348,6 +460,9 @@ void gamecontroller_init()
 	gc_axis_values = {};
 	gcbutton_text.clear();
 	num_controllers = 0;
+#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
+	padInitializeDefault(&accelerometer_pad);
+#endif
 
 	// Load external controller database
 	gc_load_controller_db();
@@ -398,6 +513,9 @@ void gamecontroller_init()
 
 void gamecontroller_close()
 {
+#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
+	switch_stop_accelerometer();
+#endif
 	for (auto &gc : GameControllers)
 		gc.handle.reset();
 	num_controllers = 0;
@@ -406,6 +524,9 @@ void gamecontroller_close()
 
 void gamecontroller_flush()
 {
+#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
+	accelerometer_last_axes = {};
+#endif
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
 	switch_back_window = nullptr;
 	switch_x_window = nullptr;
@@ -517,12 +638,62 @@ window_event_result gc_axis_handler(const SDL_ControllerAxisEvent *const cae)
 	if (old_value == new_value)
 		return window_event_result::ignored;
 
-	d_event_joystick_moved event{event_type::joystick_moved};
-	event.axis = axis;
-	event.value = old_value = new_value;
-
-	return event_send(event);
+	old_value = new_value;
+	return gc_send_axis_event(axis, new_value);
 }
+
+#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
+void switch_configure_accelerometer(const switch_accelerometer_config &config)
+{
+	accelerometer_config = config;
+}
+
+std::optional<int> switch_capture_ay_zero()
+{
+	const auto sample = switch_read_acceleration();
+	if (!sample)
+	{
+		con_puts(CON_NORMAL, "AY calibration failed: no accelerometer sample");
+		return {};
+	}
+	const auto angle = switch_ay_angle(*sample);
+	if (!angle)
+	{
+		con_printf(CON_NORMAL, "AY calibration failed: unusable YZ projection (X=%+.4f g, Y=%+.4f g, Z=%+.4f g)", sample->x, sample->y, sample->z);
+		return {};
+	}
+	auto zero_mdeg = static_cast<int>(std::lround(*angle * 1000.f));
+	if (zero_mdeg < 0)
+		zero_mdeg += switch_accelerometer_turn_mdeg;
+	con_printf(CON_NORMAL, "AY calibration: X=%+.4f g, Y=%+.4f g, Z=%+.4f g, zero=%.3f deg", sample->x, sample->y, sample->z, zero_mdeg / 1000.);
+	return zero_mdeg;
+}
+
+std::array<int, 2> switch_accelerometer_axes()
+{
+	if (const auto sample = switch_read_acceleration())
+		return {{switch_ax_value(sample->x), switch_ay_value(*sample)}};
+	return {};
+}
+
+window_event_result switch_poll_accelerometer()
+{
+	const auto values = switch_accelerometer_axes();
+
+	const auto front = window_get_front();
+	auto result = window_event_result::ignored;
+	for (unsigned i = 0; i != values.size(); ++i)
+	{
+		if (accelerometer_last_axes[i] == values[i])
+			continue;
+		accelerometer_last_axes[i] = values[i];
+		result = std::max(gc_send_axis_event(switch_accelerometer_ax + i, values[i]), result);
+		if (result == window_event_result::deleted || window_get_front() != front)
+			break;
+	}
+	return result;
+}
+#endif
 
 window_event_result gc_device_added(const SDL_ControllerDeviceEvent *const cde)
 {

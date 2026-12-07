@@ -813,6 +813,14 @@ static void kconfig_start_changing(kc_menu &menu)
 		value = value ? 0 : 1;
 		return;
 	}
+#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
+	if (menu.items[citem].type == kc_type::joy_axis)
+	{
+		const auto [ax, ay] = switch_accelerometer_axes();
+		menu.old_jaxis[switch_accelerometer_ax] = ax;
+		menu.old_jaxis[switch_accelerometer_ay] = ay;
+	}
+#endif
 	menu.q_fade_i = 0;	// start question mark flasher
 	menu.changing = 1;
 }
@@ -1573,7 +1581,8 @@ static void kc_change_joyaxis( kc_menu &menu,const d_event &event, kc_mitem &mit
 
 #ifdef __SWITCH__
 	// ZL and ZR are digital buttons exposed as trigger axes by SDL.
-	if (axis >= SDL_CONTROLLER_AXIS_TRIGGERLEFT)
+	if (axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT || axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT ||
+		(axis == switch_accelerometer_ay && !PlayerCfg.Accelerometer.ay_enabled))
 		return;
 #endif
 	if ( abs(value-menu.old_jaxis[axis])<32 )
@@ -2156,6 +2165,9 @@ void reset_cruise(void)
 
 void kc_set_controls()
 {
+#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
+	switch_configure_accelerometer(PlayerCfg.Accelerometer);
+#endif
 	for (auto &&[kcm, setting] : zip(kcm_keyboard, PlayerCfg.KeySettings.Keyboard))
 		kcm.oldvalue = kcm.value = setting;
 
