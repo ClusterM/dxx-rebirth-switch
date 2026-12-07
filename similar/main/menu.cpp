@@ -73,12 +73,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "strutil.h"
 #include "multi.h"
 #include "vers_id.h"
-#if defined(__SWITCH__)
-#define DXX_SHOW_NETGAME_MENU 0
-#else
-#define DXX_SHOW_NETGAME_MENU DXX_USE_UDP
-#endif
-#if DXX_SHOW_NETGAME_MENU
+#if DXX_USE_UDP
 #include "net_udp.h"
 #endif
 #if DXX_USE_EDITOR
@@ -115,7 +110,7 @@ enum class main_menu_item_index : uint8_t
 {
 	start_new_singleplayer_game = 0,
 	load_existing_singleplayer_game,
-#if DXX_SHOW_NETGAME_MENU
+#if DXX_USE_UDP
 	open_multiplayer_submenu,
 #endif
 	open_options_submenu,
@@ -139,7 +134,7 @@ struct main_menu_items
 	main_menu_items();
 };
 
-#if DXX_SHOW_NETGAME_MENU
+#if DXX_USE_UDP
 enum class netgame_menu_item_index : uint8_t
 {
 	start_new_multiplayer_game,
@@ -173,7 +168,7 @@ main_menu_items::main_menu_items()
 {
 	nm_set_item_menu(m[main_menu_item_index::start_new_singleplayer_game], TXT_NEW_GAME);
 	nm_set_item_menu(m[main_menu_item_index::load_existing_singleplayer_game], TXT_LOAD_GAME);
-#if DXX_SHOW_NETGAME_MENU
+#if DXX_USE_UDP
 	nm_set_item_menu(m[main_menu_item_index::open_multiplayer_submenu], TXT_MULTIPLAYER_);
 #endif
 
@@ -382,11 +377,11 @@ static window_event_result do_new_game_menu(const d_select_event &);
 void do_sandbox_menu();
 #endif
 int select_demo();
-#if DXX_SHOW_NETGAME_MENU
+#if DXX_USE_UDP
 static void do_multi_player_menu();
 #endif
 
-#if DXX_SHOW_NETGAME_MENU
+#if DXX_USE_UDP
 struct netgame_menu : netgame_menu_items, newmenu
 {
 	netgame_menu(grs_canvas &src) :
@@ -778,7 +773,7 @@ window_event_result dispatch_main_menu_option(const d_select_event &select_event
 			RegisterPlayer();
 			break;
 
-#if DXX_SHOW_NETGAME_MENU
+#if DXX_USE_UDP
 		case main_menu_item_index::open_multiplayer_submenu:
 			do_multi_player_menu();
 			break;
@@ -800,7 +795,7 @@ window_event_result dispatch_main_menu_option(const d_select_event &select_event
 	return window_event_result::handled;		// stay in main menu unless quitting
 }
 
-#if DXX_SHOW_NETGAME_MENU
+#if DXX_USE_UDP
 window_event_result dispatch_multiplayer_menu_option(const d_select_event &select_event)
 {
 	switch (static_cast<netgame_menu_item_index>(select_event.citem))
@@ -3117,7 +3112,7 @@ void gameplay_config()
 	(void)menu;
 }
 
-#if DXX_SHOW_NETGAME_MENU
+#if DXX_USE_UDP
 window_event_result netgame_menu::event_handler(const d_event &event)
 {
 	switch (event.type)

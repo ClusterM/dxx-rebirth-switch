@@ -804,24 +804,35 @@ namespace {
 
 int switch_nxlink_fd{-1};
 
-class switch_nxlink_logging
+class switch_network
 {
 	bool sockets_initialized{};
 
 public:
-	switch_nxlink_logging()
+	switch_network()
 	{
-		if (!__nxlink_host.s_addr || R_FAILED(socketInitializeDefault()))
+		if (!DXX_USE_UDP && !__nxlink_host.s_addr)
 			return;
+		const auto result = socketInitializeDefault();
+		if (R_FAILED(result))
+		{
+			fprintf(stderr, "DXX-Rebirth: could not initialize Switch sockets (0x%08x)\n", result);
+			return;
+		}
 		sockets_initialized = true;
+		if (!__nxlink_host.s_addr)
+			return;
 		// Do not leave CRT descriptors pointing to the socket device after
 		// socketExit unregisters it, before the loader takes control again.
 		switch_nxlink_fd = nxlinkConnectToHost(false, false);
 		::dcx::switch_nxlink_log("DXX-Rebirth: NXLink logging connected.");
 	}
 
-	~switch_nxlink_logging()
+	~switch_network()
 	{
+#if DXX_USE_UDP
+		net_udp_close();
+#endif
 		if (switch_nxlink_fd >= 0)
 			close(std::exchange(switch_nxlink_fd, -1));
 		if (sockets_initialized)
@@ -848,7 +859,7 @@ int main(int argc, char *argv[])
 {
 #ifdef __SWITCH__
 	setbuf(stdout, nullptr);
-	const switch_nxlink_logging nxlink_logging;
+	const switch_network network;
 	char executable[] = "dxx-rebirth.nro";
 	char *fallback_args[]{executable, nullptr};
 	if (argc < 1 || !argv || !argv[0])

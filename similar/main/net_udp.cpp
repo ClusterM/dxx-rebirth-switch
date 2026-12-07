@@ -49,6 +49,7 @@
 #include "effects.h"
 #include "physics.h"
 #include "hudmsg.h"
+#include "joy.h"
 #include "switch.h"
 #include "textures.h"
 #include "event.h"
@@ -453,7 +454,6 @@ struct UDP_sequence_syncplayer_packet
 
 // Prototypes
 static void net_udp_init();
-static void net_udp_close();
 static void net_udp_listen();
 }
 namespace dsx {
@@ -557,6 +557,9 @@ namespace {
 constexpr std::integral_constant<uint32_t, 0xfffffffe> network_checksum_marker_object{};
 
 constexpr sockaddr_in GBcast = { // global Broadcast address clients and hosts will use for lite_info exchange over LAN
+#ifdef __SWITCH__
+	.sin_len = sizeof(sockaddr_in),
+#endif
 	.sin_family = AF_INET,
 	.sin_port = words_bigendian ? UDP_PORT_DEFAULT : SWAPSHORT(UDP_PORT_DEFAULT),
 	.sin_addr = {
@@ -745,7 +748,16 @@ class start_poll_menu_items
 	/* The host must play */
 	unsigned playercount{1};
 public:
-	std::array<newmenu_item, MAX_PLAYERS + 4> m;
+#ifdef __SWITCH__
+	static constexpr unsigned first_player = 1;
+#else
+	static constexpr unsigned first_player = 0;
+#endif
+	std::array<newmenu_item, first_player + MAX_PLAYERS + 4> m;
+	auto player_items()
+	{
+		return std::span{m}.subspan<first_player>();
+	}
 	unsigned get_player_count() const
 	{
 		return playercount;
@@ -849,7 +861,12 @@ void net_udp_flush(std::array<RAIIsocket, 2> &UDP_Socket);
 
 static bool operator==(const _sockaddr &l, const _sockaddr &r)
 {
+#if !DXX_USE_IPv6
+	// The BSD length field and padding can differ between getaddrinfo and recvfrom.
+	return l.sin.sin_family == r.sin.sin_family && l.sin.sin_port == r.sin.sin_port && l.sin.sin_addr.s_addr == r.sin.sin_addr.s_addr;
+#else
 	return !memcmp(&l, &r, sizeof(l));
+#endif
 }
 
 static bool operator!=(const _sockaddr &l, const _sockaddr &r)
@@ -1082,7 +1099,7 @@ int udp_dns_filladdr(sockaddr_ref addr, const char *host, uint16_t port, bool nu
 }
 
 // Open socket
-static int udp_open_socket(RAIIsocket &sock, int port)
+static int udp_open_socket(RAIIsocket &sock, int port, const bool show_error = true)
 {
 	int bcast{1};
 
@@ -1093,7 +1110,8 @@ static int udp_open_socket(RAIIsocket &sock, int port)
 	if (!sock)
 	{
 		con_printf(CON_URGENT,"udp_open_socket: socket creation failed (port %i)", port);
-		nm_messagebox(menu_title{TXT_ERROR}, {TXT_OK}, "Port: %i\nCould not create socket.", port);
+		if (show_error)
+			nm_messagebox(menu_title{TXT_ERROR}, {TXT_OK}, "Port: %i\nCould not create socket.", port);
 		return -1;
 	}
 	sAddr = {};
@@ -1102,6 +1120,9 @@ static int udp_open_socket(RAIIsocket &sock, int port)
 	sAddr.sin6.sin6_port = htons (port); // short, network byte order
 	sAddr.sin6.sin6_addr = IN6ADDR_ANY_INIT; // automatically fill with my IP
 #else
+#ifdef __SWITCH__
+	sAddr.sin.sin_len = sizeof(sAddr.sin);
+#endif
 	sAddr.sin.sin_port = htons (port); // short, network byte order
 	sAddr.sin.sin_addr.s_addr = INADDR_ANY; // automatically fill with my IP
 #endif
@@ -1109,7 +1130,8 @@ static int udp_open_socket(RAIIsocket &sock, int port)
 	if (bind(sock, &sAddr.sa, sizeof(sAddr)) < 0)
 	{      
 		con_printf(CON_URGENT,"udp_open_socket: bind name to socket failed (port %i)", port);
-		nm_messagebox(menu_title{TXT_ERROR}, {TXT_OK}, "Port: %i\nCould not bind name to socket.", port);
+		if (show_error)
+			nm_messagebox(menu_title{TXT_ERROR}, {TXT_OK}, "Port: %i\nCould not bind name to socket.", port);
 		sock.reset();
 		return -1;
 	}
@@ -1216,8 +1238,8 @@ struct manual_join_menu_items : direct_join, manual_join_user_inputs
 		nm_set_item_text(m[label_guest_port], "MY PORT:");
 		nm_set_item_text(m[label_status_text], "");
 		nm_set_item_input(m[input_host_address], hostaddrbuf);
-		nm_set_item_input(m[input_host_port], hostportbuf);
-		nm_set_item_input(m[input_guest_port], guestportbuf);
+		nm_set_item_input(m[input_host_port], hostportbuf, "09");
+		nm_set_item_input(m[input_guest_port], guestportbuf, "09");
 	}
 };
 
@@ -1242,14 +1264,20 @@ struct netgame_list_game_menu_items
 	std::array<std::array<char, 92>, menuitem_count - non_game_rows> ljtext;
 	netgame_list_game_menu_items()
 	{
-#if DXX_USE_TRACKER
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+#define DXX_NETGAME_LIST_SCAN_STRING	"\tY: Rescan for LAN Games."
+#elif DXX_USE_TRACKER
 #define DXX_NETGAME_LIST_SCAN_STRING	"\tF4/F5/F6: (Re)Scan for all/LAN/Tracker Games."
 #else
 #define DXX_NETGAME_LIST_SCAN_STRING	"\tF4: (Re)Scan for LAN Games."
 #endif
 		nm_set_item_text(menus[0], DXX_NETGAME_LIST_SCAN_STRING);
 #undef DXX_NETGAME_LIST_SCAN_STRING
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+		nm_set_item_text(menus[1], "\tLeft/Right: Flip Pages.");
+#else
 		nm_set_item_text(menus[1], "\tPgUp/PgDn: Flip Pages.");
+#endif
 		nm_set_item_text(menus[2], "");
 		nm_set_item_text(menus[3], "\tGAME \tMODE \t#PLYRS \tMISSION \tLEV \tSTATUS");
 
@@ -1512,9 +1540,23 @@ window_event_result netgame_list_game_menu::event_handler(const d_event &event)
 					nm_set_item_text(menus[UDP_NETGAMES_PPAGE+4], "\t");
 			}
 			break;
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+		case event_type::joystick_button_down:
+#endif
 		case event_type::key_command:
 		{
-			int key = event_key_get(event);
+			int key = event.type == event_type::key_command ? event_key_get(event) : 0;
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+			if (switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_Y))
+				key = KEY_F4;
+			else if (event.type == event_type::key_command && event_key_get_source(event) == d_event::source::joystick)
+			{
+				if (key == KEY_LEFT)
+					key = KEY_PAGEUP;
+				else if (key == KEY_RIGHT)
+					key = KEY_PAGEDOWN;
+			}
+#endif
 			if (key == KEY_PAGEUP)
 			{
 				NLPage--;
@@ -1536,6 +1578,7 @@ window_event_result netgame_list_game_menu::event_handler(const d_event &event)
 			if( key == KEY_F4 )
 			{
 				// Empty the list
+				NLPage = 0;
 				Active_udp_games = {};
 				num_active_udp_changed = 1;
 				num_active_udp_games = 0;
@@ -1804,14 +1847,14 @@ void net_udp_init()
 #endif
 }
 
+}
+
 void net_udp_close()
 {
 	UDP_Socket = {};
 #ifdef _WIN32
 	WSACleanup();
 #endif
-}
-
 }
 
 namespace dsx {
@@ -3681,11 +3724,15 @@ static int net_udp_sync_poll( newmenu *,const d_event &event, const unused_newme
 
 static int net_udp_start_poll(newmenu *, const d_event &event, start_poll_menu_items *const items)
 {
+#ifdef __SWITCH__
+	if (event.type == event_type::newmenu_selected)
+		return static_cast<const d_select_event &>(event).citem != 0;
+#endif
 	if (event.type != event_type::window_draw)
 		return 0;
 	assert(Network_status == network_state::starting);
 
-	auto &menus = items->m;
+	const auto menus = items->player_items();
 	const unsigned nitems = menus.size();
 	menus[0].value = 1;
 	range_for (auto &i, partial_range(menus, N_players, nitems))
@@ -4812,18 +4859,24 @@ static int net_udp_select_players()
 
 	net_udp_add_player(UDP_sequence_request_packet{GetMyNetRanking(), InterfaceUniqueState.PilotName, 0}, {});
 	start_poll_menu_items spd;
+	const auto players = spd.player_items();
 		
 	for (unsigned i = 0; i < MAX_PLAYERS + 4; ++i) {
 		snprintf(text[i], sizeof(text[i]), "%u. ", i + 1);
-		nm_set_item_checkbox(spd.m[i], text[i], 0);
+		nm_set_item_checkbox(players[i], text[i], 0);
 	}
 
-	spd.m[0].value = 1;                         // Assume server will play...
+	players[0].value = 1;                         // Assume server will play...
 
 	const auto &&rankstr = GetRankStringWithSpace(Netgame.players[Player_num].rank);
 	snprintf( text[0], sizeof(text[0]), "%d. %s%s%-20s", 1, rankstr.first, rankstr.second, static_cast<const char *>(get_local_player().callsign));
 
+#ifdef __SWITCH__
+	nm_set_item_menu(spd.m.front(), "Start Game");
+	snprintf(subtitle, sizeof(subtitle), "%s %d players", TXT_TEAM_SELECT, Netgame.max_numplayers);
+#else
 	snprintf(subtitle, sizeof(subtitle), "%s %d %s", TXT_TEAM_SELECT, Netgame.max_numplayers, TXT_TEAM_PRESS_ENTER);
+#endif
 
 #if DXX_USE_TRACKER
 	if (udp_tracker_enabled())
@@ -4835,7 +4888,7 @@ static int net_udp_select_players()
 #endif
 
 GetPlayersAgain:
-	j = newmenu_do2(menu_title{nullptr}, menu_subtitle{subtitle}, spd.m, net_udp_start_poll, &spd, 1);
+	j = newmenu_do2(menu_title{nullptr}, menu_subtitle{subtitle}, spd.m, net_udp_start_poll, &spd, start_poll_menu_items::first_player ? 0 : 1);
 
 	save_nplayers = N_players;
 
@@ -4867,7 +4920,7 @@ abort:
 	// Count number of players chosen
 
 	N_players = 0;
-	range_for (auto &i, partial_const_range(spd.m, save_nplayers))
+	range_for (auto &i, partial_const_range(players, save_nplayers))
 	{
 		if (i.value)
 			N_players++;
@@ -4884,7 +4937,7 @@ abort:
 	N_players = 0;
 	for (unsigned i = 0; i < save_nplayers; ++i)
 	{
-		if (spd.m[i].value) 
+		if (players[i].value)
 		{
 			if (std::cmp_greater(i, N_players))
 			{
@@ -4924,18 +4977,12 @@ namespace {
 
 static int net_udp_start_game()
 {
-	int i;
-
-	i = udp_open_socket(UDP_Socket[0], UDP_MyPort);
-
-	if (i != 0)
+	if (udp_open_socket(UDP_Socket[0], UDP_MyPort) != 0)
 		return 0;
-	
+
+	// A game on a custom port can still accept direct joins if LAN discovery is unavailable.
 	if (UDP_MyPort != UDP_PORT_DEFAULT)
-		i = udp_open_socket(UDP_Socket[1], UDP_PORT_DEFAULT); // Default port open for Broadcasts
-
-	if (i != 0)
-		return 0;
+		udp_open_socket(UDP_Socket[1], UDP_PORT_DEFAULT, false);
 
 	d_srand(static_cast<fix>(timer_query()));
 	Netgame.protocol.udp.GameID=d_rand();
