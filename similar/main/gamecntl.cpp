@@ -949,20 +949,20 @@ static game_menu_action do_switch_game_menu(const bool allow_saveload)
 {
 	using action = game_menu_action;
 	const std::pair<action, const char *> entries[]{
-		{action::options, TXT_OPTIONS_},
+#if DXX_BUILD_DESCENT == 2
+		{action::guidebot, "Guide-Bot..."},
+		{action::windows, "Windows..."},
+		{action::drop_marker, "Drop Marker..."},
+		{action::cancel, nullptr},
+#endif
 		{action::save, "Save Game..."},
 		{action::load, TXT_LOAD_GAME},
-#if DXX_BUILD_DESCENT == 2
-		{action::drop_marker, "Drop Marker..."},
-#endif
-		{action::record_demo, Newdemo_state == ND_STATE_RECORDING ? "Stop Demo Recording" : "Start Demo Recording"},
-#if DXX_BUILD_DESCENT == 2
-		{action::windows, "Windows..."},
-		{action::guidebot, "Guide-Bot..."},
-#endif
+		{action::options, TXT_OPTIONS_},
 #if DXX_USE_SDLMIXER
 		{action::jukebox, "Jukebox..."},
 #endif
+		{action::cancel, nullptr},
+		{action::record_demo, Newdemo_state == ND_STATE_RECORDING ? "Stop Demo Recording" : "Start Demo Recording"},
 		{action::abort, "Abort Game"},
 	};
 	std::array<newmenu_item, std::size(entries)> items;
@@ -972,7 +972,10 @@ static game_menu_action do_switch_game_menu(const bool allow_saveload)
 	{
 		if (!allow_saveload && (action_id == action::save || action_id == action::load))
 			continue;
-		nm_set_item_menu(items[count], label);
+		if (label)
+			nm_set_item_menu(items[count], label);
+		else
+			nm_set_item_text(items[count], "");
 		actions[count++] = action_id;
 	}
 
