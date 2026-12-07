@@ -1698,6 +1698,14 @@ class input_config_menu_items
 #define DXX_INPUT_CONFIG_ACCELEROMETER(VERB)
 #endif
 
+#ifdef __SWITCH__
+#define DXX_INPUT_CONFIG_WEAPON_WHEEL(VERB) \
+	DXX_MENUITEM(VERB, CHECK, "Pause Game in Weapon Wheel", opt_pause_in_weapon_wheel, PlayerCfg.PauseInWeaponWheel) \
+	DXX_MENUITEM(VERB, TEXT, "", opt_label_blank_weapon_wheel)
+#else
+#define DXX_INPUT_CONFIG_WEAPON_WHEEL(VERB)
+#endif
+
 #define DXX_INPUT_CONFIG_MENU(VERB)	\
 	DXX_INPUT_CONFIG_JOYSTICK_ITEM(DXX_MENUITEM(VERB, CHECK, "Use joystick", opt_ic_usejoy, PlayerCfg.ControlType & CONTROL_USING_JOYSTICK))	\
 	DXX_MENUITEM(VERB, CHECK, "Use mouse", opt_ic_usemouse, PlayerCfg.ControlType & CONTROL_USING_MOUSE)	\
@@ -1708,6 +1716,7 @@ class input_config_menu_items
 	DXX_MENUITEM(VERB, MENU, "Customize Weapon Keys", opt_ic_confweap)	\
 	DXX_MENUITEM(VERB, TEXT, "", opt_label_blank_customize)	\
 	DXX_INPUT_CONFIG_ACCELEROMETER(VERB) \
+	DXX_INPUT_CONFIG_WEAPON_WHEEL(VERB) \
 	DXX_MENUITEM(VERB, TEXT, "Mouse Control Type:", opt_label_mouse_control_type)	\
 	DXX_MENUITEM(VERB, RADIO, "Normal", opt_mouse_control_normal, PlayerCfg.MouseFlightSim == 0, optgrp_mouse_control_type)	\
 	DXX_MENUITEM(VERB, RADIO, "FlightSim", opt_mouse_control_flightsim, PlayerCfg.MouseFlightSim == 1, optgrp_mouse_control_type)	\
@@ -1763,6 +1772,7 @@ public:
 #endif
 #undef DXX_INPUT_CONFIG_MENU
 #undef DXX_INPUT_CONFIG_ACCELEROMETER
+#undef DXX_INPUT_CONFIG_WEAPON_WHEEL
 #undef DXX_INPUT_CONFIG_JOYSTICK_AXIS_ITEM
 #undef DXX_INPUT_CONFIG_JOYSTICK_ITEM
 };
@@ -1847,6 +1857,10 @@ window_event_result input_config_menu::event_handler(const d_event &event)
 #endif
 			if (citem == opt_mouse_control_normal)
 				PlayerCfg.MouseFlightSim = 0;
+#ifdef __SWITCH__
+			if (citem == opt_pause_in_weapon_wheel)
+				PlayerCfg.PauseInWeaponWheel = items[citem].value != 0;
+#endif
 			if (citem == opt_mouse_control_flightsim)
 				PlayerCfg.MouseFlightSim = 1;
 			if (citem == opt_ic_grabinput)

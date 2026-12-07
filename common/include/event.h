@@ -36,6 +36,14 @@ enum class event_type : uint8_t
 	mouse_double_clicked,
 	mouse_moved,
 
+#ifdef __SWITCH__
+	touch_down,
+	touch_moved,
+	touch_up,
+	input_focus_lost,
+	controller_disconnected,
+#endif
+
 	key_command,
 	key_release,
 
@@ -96,6 +104,20 @@ struct d_create_event : d_event
 	{
 	}
 };
+
+#ifdef __SWITCH__
+struct d_touch_event : d_event
+{
+	const Sint64 finger;
+	const float x, y;
+	d_touch_event(const event_type type, const Sint64 finger, const float x, const float y) :
+		d_event{type}, finger{finger}, x{x}, y{y}
+	{
+	}
+};
+
+void event_capture_game_touch(bool);
+#endif
 
 struct d_change_event : d_event
 {

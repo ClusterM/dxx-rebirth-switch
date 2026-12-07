@@ -173,6 +173,11 @@ namespace dsx {
 struct player_info;
 void do_primary_weapon_select(player_info &, primary_weapon_index weapon_num);
 void do_secondary_weapon_select(player_info &, secondary_weapon_index weapon_num);
+#ifdef __SWITCH__
+bool weapon_wheel_has_primary(const player_info &, primary_weapon_index);
+void weapon_wheel_select(player_info &, primary_weapon_index);
+void weapon_wheel_select(player_info &, secondary_weapon_index);
+#endif
 void auto_select_primary_weapon(player_info &);
 void auto_select_secondary_weapon(player_info &);
 void set_primary_weapon(player_info &, primary_weapon_index weapon_num);

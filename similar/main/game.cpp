@@ -1781,15 +1781,59 @@ game_window *game_setup()
 	return game_wind;
 }
 
+#ifdef __SWITCH__
+static bool can_use_weapon_wheel()
+{
+	if (Player_dead_state != player_dead_state::no ||
+		Endlevel_sequence != endlevel_sequence::off || Newdemo_state == ND_STATE_PLAYBACK)
+		return false;
+#if DXX_BUILD_DESCENT == 2
+	if (MarkerState.DefiningMarkerMessage())
+		return false;
+#endif
+	return !(+(Game_mode & GM_MULTI) &&
+		(multi_sending_message[Player_num] != msgsend_state::none || multi_defining_message != multi_macro_message_index::None));
+}
+
+void game_window::update_weapon_wheel()
+{
+	const auto uses_sticks = wheel.uses_sticks();
+	if (uses_sticks && !Controls.weapon_wheel_uses_sticks)
+		kconfig_release_stick_buttons(Controls);
+	Controls.weapon_wheel_uses_sticks = uses_sticks;
+
+	if (wheel.active() && PlayerCfg.PauseInWeaponWheel && !(Game_mode & GM_MULTI))
+	{
+		if (!wheel_pause)
+			wheel_pause.emplace();
+	}
+	else
+		wheel_pause.reset();
+	Controls.weapon_wheel_paused = wheel_pause.has_value();
+}
+
+void game_window::cancel_weapon_wheel()
+{
+	wheel = {};
+	update_weapon_wheel();
+}
+#endif
+
 // Event handler for the game
 window_event_result game_window::event_handler(const d_event &event)
 {
 	auto result = window_event_result::ignored;
+#ifdef __SWITCH__
+	auto &vmobjptr = LevelUniqueObjectState.Objects.vmptr;
+#endif
 
 	switch (event.type)
 	{
 		case event_type::window_activated:
 			set_screen_mode(SCREEN_GAME);
+#ifdef __SWITCH__
+			event_capture_game_touch(true);
+#endif
 
 			event_toggle_focus(1);
 			key_toggle_repeat(0);
@@ -1808,6 +1852,10 @@ window_event_result game_window::event_handler(const d_event &event)
 			break;
 
 		case event_type::window_deactivated:
+#ifdef __SWITCH__
+			event_capture_game_touch(false);
+			cancel_weapon_wheel();
+#endif
 			if (!((+(Game_mode & GM_MULTI) && (Newdemo_state != ND_STATE_PLAYBACK)) && Endlevel_sequence == endlevel_sequence::off) )
 				stop_time();
 
@@ -1821,9 +1869,38 @@ window_event_result game_window::event_handler(const d_event &event)
 			key_toggle_repeat(1);
 			break;
 
+#ifdef __SWITCH__
+		case event_type::input_focus_lost:
+		case event_type::controller_disconnected:
+			cancel_weapon_wheel();
+			Controls = {};
+			return window_event_result::handled;
+
+		case event_type::touch_down:
+		case event_type::touch_moved:
+		case event_type::touch_up:
+			if (can_use_weapon_wheel())
+			{
+				wheel.handle_touch(get_local_plrobj().ctype.player_info, static_cast<const d_touch_event &>(event));
+				update_weapon_wheel();
+				if (!wheel_pause)
+					return std::max(window_event_result::handled, ReadControls(LevelSharedRobotInfoState, event, Controls));
+			}
+			return window_event_result::handled;
+#endif
 #if DXX_MAX_BUTTONS_PER_JOYSTICK
 		case event_type::joystick_button_up:
 		case event_type::joystick_button_down:
+#ifdef __SWITCH__
+			if (can_use_weapon_wheel() &&
+				wheel.handle_button(get_local_plrobj().ctype.player_info, event_joystick_get_button(event),
+					event.type == event_type::joystick_button_down))
+			{
+				update_weapon_wheel();
+				return window_event_result::handled;
+			}
+			[[fallthrough]];
+#endif
 #endif
 #if DXX_MAX_AXES_PER_JOYSTICK
 		case event_type::joystick_moved:
@@ -1850,10 +1927,26 @@ window_event_result game_window::event_handler(const d_event &event)
 					force_cockpit_redraw=0;
 				}
 				game_render_frame(LevelSharedRobotInfoState.Robot_info, Controls);
+#ifdef __SWITCH__
+				if (wheel.active())
+				{
+					if (can_use_weapon_wheel())
+					{
+						gr_set_default_canvas();
+						wheel.draw(*grd_curcanv, get_local_plrobj().ctype.player_info);
+					}
+					else
+						cancel_weapon_wheel();
+				}
+#endif
 			}
 			break;
 
 		case event_type::window_close:
+#ifdef __SWITCH__
+			event_capture_game_touch(false);
+			cancel_weapon_wheel();
+#endif
 			digi_stop_digi_sounds();
 
 			if ( (Newdemo_state == ND_STATE_RECORDING) || (Newdemo_state == ND_STATE_PAUSED) )

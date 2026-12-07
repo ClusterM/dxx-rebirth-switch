@@ -2692,6 +2692,29 @@ static void draw_numerical_display(const draw_numerical_display_draw_context hud
 namespace dsx {
 namespace {
 
+static grs_bitmap &weapon_hud_bitmap(const weapon_id_type info_index, [[maybe_unused]] const local_multires_gauge_graphic resolution)
+{
+	const auto picture =
+#if DXX_BUILD_DESCENT == 2
+		(Piggy_hamfile_version >= pig_hamfile_version::_3 && resolution.is_hires()) ?
+			Weapon_info[info_index].hires_picture :
+#endif
+			Weapon_info[info_index].picture;
+	PIGGY_PAGE_IN(picture);
+	return GameBitmaps[picture];
+}
+
+#ifdef __SWITCH__
+}
+
+grs_bitmap &weapon_hud_bitmap(const weapon_id_type info_index)
+{
+	return weapon_hud_bitmap(info_index, local_multires_gauge_graphic{});
+}
+
+namespace {
+#endif
+
 void draw_keys_state::draw_all_cockpit_keys()
 {
 	auto &multires_gauge_graphic = hudctx.multires_gauge_graphic;
@@ -2712,15 +2735,7 @@ static void draw_weapon_info_sub(const hud_draw_context_hs_mr hudctx, const play
 #endif
 		gr_rect(hudctx.canvas, hudctx.xscale(box->left), hudctx.yscale(box->top), hudctx.xscale(box->right), hudctx.yscale(box->bot + bottom_bias), color);
 	}
-	const auto picture = 
-#if DXX_BUILD_DESCENT == 2
-	// !SHAREWARE
-		(Piggy_hamfile_version >= pig_hamfile_version::_3 && hudctx.multires_gauge_graphic.is_hires()) ?
-			Weapon_info[info_index].hires_picture :
-#endif
-			Weapon_info[info_index].picture;
-	PIGGY_PAGE_IN(picture);
-	auto &bm = GameBitmaps[picture];
+	auto &bm = weapon_hud_bitmap(info_index, hudctx.multires_gauge_graphic);
 	hud_bitblt(hudctx, pic_x, pic_y, bm);
 
 	if (PlayerCfg.HudMode == HudType::Standard)

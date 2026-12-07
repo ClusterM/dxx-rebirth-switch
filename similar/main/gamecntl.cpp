@@ -2529,7 +2529,10 @@ window_event_result ReadControls(const d_level_shared_robot_info_state &LevelSha
 		if (Player_is_dead != player_dead_state::no && HandleDeathInput(event, Controls))
 			return window_event_result::handled;
 
-		check_rear_view(Controls);
+#ifdef __SWITCH__
+		if (!Controls.weapon_wheel_paused)
+#endif
+			check_rear_view(Controls);
 
 		// If automap key pressed, enable automap unless you are in network mode, control center destroyed and < 10 seconds left
 		if ( Controls.state.automap )
@@ -2543,7 +2546,10 @@ window_event_result ReadControls(const d_level_shared_robot_info_state &LevelSha
 		}
 		if (Player_is_dead != player_dead_state::no)
 			return window_event_result::ignored;
-		do_weapon_n_item_stuff(Objects, Controls);
+#ifdef __SWITCH__
+		if (!Controls.weapon_wheel_paused)
+#endif
+			do_weapon_n_item_stuff(Objects, Controls);
 	}
 
 	if (Controls.state.show_menu)

@@ -147,6 +147,10 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #define DEADZONE_NAME_TEXT	"deadzone"
 #define DEADZONE_VALUE_TEXT	"%d"
 #define JOYSTICK_HEADER_TEXT	"[joystick]"
+#ifdef __SWITCH__
+constexpr const char *weapon_wheel_button_keys[]{"weapon_wheel_button1", "weapon_wheel_button2"};
+#define WEAPON_WHEEL_PAUSE_TEXT "weapon_wheel_pause"
+#endif
 #if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
 #define ACCELEROMETER_AY_ENABLED_TEXT "accelerometer_ay_enabled"
 #define ACCELEROMETER_AY_ZERO_TEXT "accelerometer_ay_zero_mdeg"
@@ -270,12 +274,16 @@ void new_player_config()
 		: 0; // Assume keyboard
 #ifdef __SWITCH__
 	PlayerCfg.ControlType |= CONTROL_USING_MOUSE;
+	PlayerCfg.WeaponWheelButtons = default_weapon_wheel_buttons;
+	PlayerCfg.PauseInWeaponWheel = false;
 #if DXX_MAX_AXES_PER_JOYSTICK
 	PlayerCfg.Accelerometer = {};
 #endif
 #endif
 #if DXX_MAX_JOYSTICKS && SDL_MAJOR_VERSION == 2
+#ifndef __SWITCH__
 	if (game_controller_found)
+#endif
 		PlayerCfg.KeySettings.Joystick = DefaultKeySettingsGameController;
 #endif
 	PlayerCfg.KeySettingsRebirth = DefaultKeySettingsRebirth;
@@ -458,6 +466,24 @@ static void read_player_dxx(const char *filename)
 				const char *value=splitword(line,'=');
 				if (!value)
 					continue;
+#ifdef __SWITCH__
+				if (!strcmp(line, WEAPON_WHEEL_PAUSE_TEXT))
+				{
+					PlayerCfg.PauseInWeaponWheel = strcmp(value, "0") != 0;
+					continue;
+				}
+				for (auto &&[key, binding] : zip(weapon_wheel_button_keys, PlayerCfg.WeaponWheelButtons))
+				{
+					if (strcmp(line, key))
+						continue;
+					const auto end = value + strlen(value);
+					uint8_t parsed;
+					const auto [ptr, ec] = std::from_chars(value, end, parsed);
+					if (ec == std::errc{} && ptr == end)
+						binding = parsed;
+					break;
+				}
+#endif
 #if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
 				if (!strcmp(line, ACCELEROMETER_AY_ENABLED_TEXT))
 				{
@@ -884,6 +910,11 @@ static int write_player_dxx(const char *filename)
 		print_pattern_array(fout, LINEAR_NAME_TEXT, PlayerCfg.JoystickLinear);
 		print_pattern_array(fout, SPEED_NAME_TEXT, PlayerCfg.JoystickSpeed);
 		print_pattern_array(fout, DEADZONE_NAME_TEXT, PlayerCfg.JoystickDead);
+#ifdef __SWITCH__
+		for (const auto &[key, binding] : zip(weapon_wheel_button_keys, PlayerCfg.WeaponWheelButtons))
+			PHYSFSX_printf(fout, "%s=%u\n", key, static_cast<unsigned>(binding));
+		PHYSFSX_printf(fout, WEAPON_WHEEL_PAUSE_TEXT "=%d\n", PlayerCfg.PauseInWeaponWheel);
+#endif
 #if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
 	const auto &accelerometer = PlayerCfg.Accelerometer;
 	PHYSFSX_printf(fout, ACCELEROMETER_AY_ENABLED_TEXT "=%d\n", accelerometer.ay_enabled);
@@ -1012,6 +1043,10 @@ int read_player_file()
 	}
 
 	new_player_config(); // Set defaults!
+#ifdef __SWITCH__
+	// Older profiles may already use the stick buttons for other actions.
+	PlayerCfg.WeaponWheelButtons.fill(0xff);
+#endif
 
 #if DXX_BUILD_DESCENT == 1
 	// Unfortunatly d1x has been writing both shareware and registered

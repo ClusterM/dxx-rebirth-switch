@@ -5371,6 +5371,12 @@ class DXXProgram(DXXCommon):
 		transform_target=_apply_target_name,
 	),
 	))
+	get_objects_similar_switch = DXXCommon.create_lazy_object_states_getter((LazyObjectState(sources=(
+'similar/main/weapon-wheel.cpp',
+),
+		transform_target=_apply_target_name,
+	),
+	))
 	__get_objects_common = DXXCommon.create_lazy_object_states_getter((LazyObjectState(sources=(
 'similar/2d/palette.cpp',
 'similar/2d/pcx.cpp',
@@ -5689,6 +5695,8 @@ class DXXProgram(DXXCommon):
 				('DXX_git_describe', self._encode_cppdefine_for_identifier(git_describe_version.describe))
 				)
 		objects.extend(self.get_objects_common())
+		if user_settings._enumerated_host_platform == host_platform.switch:
+			objects.extend(self.get_objects_similar_switch())
 		if user_settings.sdlmixer:
 			objects.extend(static_archive_construction.get_objects_arch_sdlmixer())
 			objects.extend(self.get_objects_similar_arch_sdlmixer())

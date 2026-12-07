@@ -61,6 +61,9 @@ enum class reticle_type : uint8_t
 
 #ifdef DXX_BUILD_DESCENT
 namespace dsx {
+#ifdef __SWITCH__
+grs_bitmap &weapon_hud_bitmap(weapon_id_type);
+#endif
 #if DXX_BUILD_DESCENT == 1
 constexpr unsigned MAX_GAUGE_BMS_PC{80};		//	increased from 56 to 80 by a very unhappy MK on 10/24/94.
 constexpr unsigned MAX_GAUGE_BMS_MAC{85};

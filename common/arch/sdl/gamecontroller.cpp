@@ -705,10 +705,17 @@ window_event_result gc_device_added(const SDL_ControllerDeviceEvent *const cde)
 window_event_result gc_device_removed(const SDL_ControllerDeviceEvent *const cde)
 {
 	con_printf(CON_NORMAL, "gamecontroller: device removed (instance %d)", cde->which);
+#ifdef __SWITCH__
+	const auto player_controller_removed = switch_player_one(cde->which);
+#endif
 	gc_close_controller(cde->which);
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
 	switch_buttons = {};
 	gamecontroller_flush();
+#endif
+#ifdef __SWITCH__
+	if (player_controller_removed)
+		return std::max(event_send(d_event{event_type::controller_disconnected}), window_event_result::handled);
 #endif
 	return window_event_result::handled;
 }
@@ -730,6 +737,12 @@ bool switch_controller_horizontal_held(const bool left)
 	const auto x = apply_deadzone(gc_axis_values[SDL_CONTROLLER_AXIS_LEFTX], gc_axis_button_deadzone);
 	return left ? x < 0 || switch_controller_button_held(SDL_CONTROLLER_BUTTON_DPAD_LEFT)
 		: x > 0 || switch_controller_button_held(SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
+}
+
+std::array<int, 4> switch_controller_stick_axes()
+{
+	return {gc_axis_values[SDL_CONTROLLER_AXIS_LEFTX], gc_axis_values[SDL_CONTROLLER_AXIS_LEFTY],
+		gc_axis_values[SDL_CONTROLLER_AXIS_RIGHTX], gc_axis_values[SDL_CONTROLLER_AXIS_RIGHTY]};
 }
 
 bool switch_controller_take_reset()
