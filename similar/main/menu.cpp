@@ -1695,7 +1695,7 @@ class input_config_menu_items
 
 #ifdef __SWITCH__
 #define DXX_INPUT_CONFIG_WEAPON_WHEEL(VERB) \
-	DXX_MENUITEM(VERB, CHECK, "Pause Game in Weapon Wheel", opt_pause_in_weapon_wheel, PlayerCfg.PauseInWeaponWheel) \
+	DXX_MENUITEM(VERB, CHECK, "Pause Game in Weapon Wheels", opt_pause_in_weapon_wheel, PlayerCfg.PauseInWeaponWheel) \
 	DXX_MENUITEM(VERB, TEXT, "", opt_label_blank_weapon_wheel)
 #else
 #define DXX_INPUT_CONFIG_WEAPON_WHEEL(VERB)
