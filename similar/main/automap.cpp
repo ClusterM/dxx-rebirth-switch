@@ -389,6 +389,12 @@ void marker_delete_are_you_sure_menu::handle_selected_yes() const
 	MarkerState.HighlightMarker = game_marker_index::None;
 }
 
+static void confirm_marker_deletion()
+{
+	if (marker_delete_are_you_sure_menu::get_marker_object(MarkerState).first)
+		window_create<marker_delete_are_you_sure_menu>(grd_curscreen->sc_canvas, LevelUniqueObjectState, Segments, MarkerState);
+}
+
 void init_automap_colors(automap &am)
 {
 	::dcx::init_automap_colors(am);
@@ -468,6 +474,57 @@ xrange<game_marker_index> get_game_marker_range(const game_mode_flags game_mode,
 	const auto base{convert_player_marker_index_to_game_marker_index(game_mode, max_numplayers, player_num, player_marker_index::_0)};
 	return {base, static_cast<game_marker_index>(static_cast<unsigned>(base) + maxdrop)};
 }
+
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+static void show_automap_markers_menu()
+{
+	std::array<newmenu_item, MAX_DROP_SINGLE + 2> items;
+	std::array<game_marker_index, MAX_DROP_SINGLE> ids;
+	std::array<std::array<char, sizeof("Marker 16: ") + MARKER_MESSAGE_LEN>, MAX_DROP_SINGLE> labels;
+	const auto maxdrop = MarkerState.get_markers_per_player(Game_mode, Netgame.max_numplayers);
+	int count = 0, selected = -1;
+	for (const auto id : get_game_marker_range(Game_mode, Netgame.max_numplayers, Player_num, maxdrop))
+	{
+		if (MarkerState.imobjidx[id] == object_none)
+			continue;
+		auto &label = labels[count];
+		const auto &message = MarkerState.message[id];
+		snprintf(label.data(), label.size(), "Marker %u%s%.*s", static_cast<unsigned>(id) + 1,
+			message.front() ? ": " : "", static_cast<int>(MARKER_MESSAGE_LEN) - 1, message.data());
+		const bool highlighted = MarkerState.HighlightMarker == id;
+		if (highlighted)
+			selected = count;
+		nm_set_item_radio(items[count], label.data(), highlighted, 0);
+		items[count].radio().allow_no_selection = true;
+		ids[count++] = id;
+	}
+	if (!count)
+	{
+		nm_messagebox_str(menu_title{nullptr}, {TXT_OK}, menu_subtitle{"No markers"});
+		return;
+	}
+
+	nm_set_item_text(items[count], "");
+	const auto delete_item = count + 1;
+	if (selected < 0)
+		nm_set_item_text(items[delete_item], "Delete Marker");
+	else
+		nm_set_item_menu(items[delete_item], "Delete Marker");
+	const auto on_event = +[](newmenu *const menu, const d_event &event, const game_marker_index *const markers) {
+		if (event.type == event_type::window_created)
+			menu->enter_changes_radio_or_check = true;
+		else if (event.type == event_type::newmenu_changed)
+		{
+			MarkerState.HighlightMarker = markers[static_cast<const d_change_event &>(event).citem];
+			menu->items.back().type = nm_type::menu;
+		}
+		return 0;
+	};
+	if (newmenu_do2(menu_title{nullptr}, menu_subtitle{"Markers"}, std::ranges::subrange(items.data(), items.data() + delete_item + 1),
+		on_event, std::as_const(ids).data(), std::max(selected, 0)) == delete_item)
+		confirm_marker_deletion();
+}
+#endif
 
 }
 #endif
@@ -924,8 +981,13 @@ static void draw_automap(fvcobjptr &vcobjptr, automap &am, fix eye = 0)
 			y2 = 61 * (SHEIGHT / 480.);
 	}
 #elif DXX_BUILD_DESCENT == 2
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+		const auto &s1{""};
+		const auto &s2{"Press + to open Markers menu"};
+#else
 		const auto &s1{"F9/F10 Changes viewing distance"};
 		const auto s2{TXT_AUTOMAP_MARKER};
+#endif
 		x = SWIDTH / 10.666;
 		y0 = SHEIGHT / 1.126;
 		y1 = SHEIGHT / 1.083;
@@ -1172,18 +1234,7 @@ static window_event_result automap_key_command(const d_event &event, automap &am
 			}
 			return window_event_result::handled;
 		case KEY_D+KEY_CTRLED:
-			{
-				if (const auto &&[mo, HighlightMarker]{marker_delete_are_you_sure_menu::get_marker_object(MarkerState)}; mo == nullptr)
-				{
-					(void)HighlightMarker;
-					/* If the selected index is not a valid marker, do
-					 * not offer to delete anything.
-					 */
-					return window_event_result::handled;
-				}
-				auto menu{window_create<marker_delete_are_you_sure_menu>(grd_curscreen->sc_canvas, LevelUniqueObjectState, Segments, MarkerState)};
-				(void)menu;
-			}
+			confirm_marker_deletion();
 			return window_event_result::handled;
 #ifndef RELEASE
 		case KEY_F11:	//KEY_COMMA:
@@ -1203,6 +1254,13 @@ static window_event_result automap_key_command(const d_event &event, automap &am
 static window_event_result automap_process_input(const d_event &event, automap &am)
 {
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+#if DXX_BUILD_DESCENT == 2
+	if (switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_START))
+	{
+		show_automap_markers_menu();
+		return window_event_result::handled;
+	}
+#endif
 	if (switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_B) &&
 		!kconfig_joystick_button_moves(SDL_CONTROLLER_BUTTON_B))
 		return window_event_result::close;

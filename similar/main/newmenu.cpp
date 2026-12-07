@@ -885,7 +885,7 @@ static void newmenu_scroll(newmenu *const menu, const int amount)
 
 static int nm_trigger_radio_button(newmenu &menu, newmenu_item &citem)
 {
-	citem.value = 1;
+	const bool changed = !std::exchange(citem.value, 1);
 	const auto cg = citem.radio().group;
 	range_for (auto &r, menu.items)
 	{
@@ -898,7 +898,7 @@ static int nm_trigger_radio_button(newmenu &menu, newmenu_item &citem)
 			}
 		}
 	}
-	return 0;
+	return changed;
 }
 
 static unsigned check_mouse_scroll_allowed_by_timer()
@@ -1667,7 +1667,10 @@ static void newmenu_create_structure(newmenu_layout &menu, const grs_font &cv_fo
 					j.value = 0;
 				}
 			}
-			(fm ? *fm : i).value = 1;
+			if (fm)
+				fm->value = 1;
+			else if (!i.radio().allow_no_selection)
+				i.value = 1;
 		}
 	}
 

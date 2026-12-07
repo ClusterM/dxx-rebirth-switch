@@ -91,6 +91,7 @@ public:
 	{
 		static constexpr std::integral_constant<nm_type, nm_type::radio> static_type{};
 		int group;          // What group this belongs to for radio buttons.
+		bool allow_no_selection;
 	};
 	struct number_specific_type : number_slider_common_type
 	{
@@ -639,6 +640,7 @@ static inline void nm_set_item_radio(newmenu_item &ni, const char *text, unsigne
 	ni.value = checked;
 	auto &radio = ni.radio();
 	radio.group = grp;
+	radio.allow_no_selection = false;
 }
 
 dxx_compiler_attribute_nonnull()
