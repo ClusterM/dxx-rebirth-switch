@@ -43,7 +43,7 @@ The game reads one controller at a time: the handheld controls, a pair of Joy-Co
 - File browser (music): **L** or **R** to jump to the first or last entry. D-pad **Left** or **Right** changes pages.
 - Pilot select: Press **X** to open the delete prompt for the selected pilot.
 - Demo select: Press **X** to open the delete prompt for the selected demo.
-- Demo playback: **Up** resumes playback, **Down** pauses, and **Left** or **Right** steps one frame. Hold **L** and press **Left** or **Right** to rewind or fast-forward, or hold **R** and press **Left** or **Right** to jump to the start or end.
+- Demo playback: **Minus** or **B** to exit, **Down** to pause, **Up** to resume, **Left** or **Right** to step one frame backward or forward. Hold **L** and press **Left** or **Right** to rewind or fast-forward, or hold **R** and press **Left** or **Right** to jump to the start or end.
 - High scores: hold **−** and press **X** to open the high-score reset prompt.
 - Weapon priority lists: hold **X** and press Up or Down to move a weapon one row, or Left or Right to move it to the first or last row.
 - Everywhere: **−** acts as the **Escape** key.
