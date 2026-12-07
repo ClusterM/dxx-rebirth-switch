@@ -1,75 +1,124 @@
 # DXX-Rebirth for Nintendo Switch
 
-The two Homebrew Menu applications are independent. D1X runs Descent and D2X runs Descent II. The port supports single-player and UDP multiplayer with handheld controls, paired Joy-Con, a Pro Controller, or a USB keyboard and mouse. Use application mode in Homebrew Menu for the full application memory budget.
+## Features
 
-## Build and install
+- **Hardware-accelerated graphics.** OpenGL ES 1.1 rendering with colored dynamic lighting, texture filtering, transparency effects, and optional 4× multisampling.
+- **Automatic display resolution.** The game follows the system-selected resolution when docking or undocking during play. Docked resolution follows the Switch's TV output setting.
+- **Built-in MIDI music.** Both games play their MIDI soundtracks through TiMidity using the included FreePats instrument bank.
+- **Custom soundtracks.** Jukebox plays music from a folder or an M3U playlist.
+- **SD card music browser.** Browse from `sdmc:/` to select music files, folders, and playlists anywhere on the SD card.
+- **Native on-screen keyboard.** Press **+** on an active menu field to open the Nintendo Switch keyboard.
+- **Controller and USB input.** Play with handheld controls, paired Joy-Cons, a Pro Controller, or a USB keyboard and mouse. Controller buttons and axes can be remapped per pilot.
+- **Controller-friendly menus.** Save and load, change settings, record and play back demos, and control Jukebox from the controller. Descent II also exposes Guide-Bot commands, cockpit windows, and marker placement in the in-game menu.
+- **Tilt controls.** Bind left/right and forward/back tilt to flight controls using the accelerometer in the console or controller.
+- **Weapon wheels.** Hold a wheel button and use the two sticks to select primary and secondary weapons. In handheld mode, you can also select weapons by touch.
+- **Cross-platform multiplayer.** Host or join UDP games with other Switch consoles and compatible DXX-Rebirth builds on other platforms.
+- **Add-on missions.** Load custom missions from the SD card alongside the original campaigns.
 
-On Linux, install devkitPro's Switch toolchain, SCons, Python 3, `pkg-config`, ImageMagick, and the Switch portlibs. SD staging also requires Debian/Ubuntu's `freepats` package. From the repository root:
 
-```sh
-sudo dkp-pacman -S --needed switch-dev switch-sdl2 switch-sdl2_image switch-sdl2_mixer switch-physfs switch-mesa
-sudo apt-get install scons imagemagick freepats
-bash scripts/switch/build.sh
-bash scripts/switch/stage-sd.sh
-```
+## Install and play
 
-The build embeds a Homebrew Menu icon in each NRO using the PNG in the corresponding game's source directory. Staging puts `d1x-rebirth.nro` and `d2x-rebirth.nro` directly in `build/switch/sd/switch/`. Copy the contents of `build/switch/sd/` to your SD card. The shared TiMidity instrument bank lives in `switch/dxx-rebirth-data/timidity/`.
+Download the **DXX-Rebirth-Switch** package from the [GitHub Releases page](https://github.com/ClusterM/dxx-rebirth-switch/releases/), a successful [GitHub Actions run](https://github.com/ClusterM/dxx-rebirth-switch/actions) or [build it from source](#build-from-source). Copy the package's `switch/` directory to the root of your SD card.
 
-If you are upgrading, rename the existing `switch/dxx-rebirth/` directory to `switch/dxx-rebirth-data/` before copying the new package to preserve your game data, pilots, saves, and settings. Remove the old NRO copies in `switch/d1x-rebirth/` and `switch/d2x-rebirth/` once the new files are in place.
+1. For **Descent**, put your game data in `sdmc:/switch/dxx-rebirth-data/d1/` and launch **d1x-rebirth** from Homebrew Menu.
+2. For **Descent II**, put your game data in `sdmc:/switch/dxx-rebirth-data/d2/` and launch **d2x-rebirth** from Homebrew Menu.
 
-Install your own game data under `switch/dxx-rebirth-data/d1/` and/or `switch/dxx-rebirth-data/d2/`. The following command copies the relevant assets from PC retail installations, including optional Descent II movies.
+Each NRO goes directly under `sdmc:/switch/`. Use Homebrew Menu in application mode for the full memory budget. The package supplies the engines and the MIDI bank. You provide the game data. See the [game data file list](../INSTALL.markdown) for supported editions and optional Descent II movies.
 
-```sh
-python3 scripts/switch/stage-data.py build/switch/test-sd \
-    --d1 /path/to/DESCENT --d2 /path/to/DESCENT2
-bash scripts/switch/stage-sd.sh build/switch/test-sd
-```
+Put add-on mission files and their accompanying HOG archives in the `missions/` subdirectory of the corresponding game data folder. The games create a `saves/` directory in each data folder for pilots, saved games, settings, demos, and `gamelog.txt`. Keep the shared instrument bank in `sdmc:/switch/dxx-rebirth-data/timidity/` for MIDI playback.
 
-Copy that combined tree to your **own** card. Either `--d1` or `--d2` may be omitted. See [the data file list](../INSTALL.markdown) for other supported editions. On the Switch, select **d1x-rebirth** or **d2x-rebirth** in Homebrew Menu. Pilot files, saved games, settings and `gamelog.txt` are stored under each game's `saves/` directory.
 
 ## Controls
 
-- Use the D-pad or left stick to navigate, **A** to confirm and **B** to go back. **−** opens the in-game menu, closes the map, and acts as Escape elsewhere. **B** also closes the map when it has no movement binding. Save and load from the in-game menu. On a briefing, **A** advances the text or page and **B** skips the briefing. Either button skips a title screen or movie.
-- In **Game Menu**, select **Start Demo Recording** or **Stop Demo Recording**. When stopping, press **+** to enter the filename and **A** to save the demo. Select **Jukebox** to pause, resume, or step through the configured level tracks while the menu stays open. **Abort Game** is at the bottom and asks for confirmation with **No** selected by default.
-- In Descent II, **Drop Marker** opens a name dialog while the game is paused. Press **+** to write the label and **A** to place the marker and resume play. **B** returns to **Game Menu**. **Windows** lets you set both cockpit windows. In **Guide-Bot**, select a goal or choose **Rename Guide-Bot**. The **Windows** and **Guide-Bot** choices apply as soon as you select them.
-- When a text or number field is active, press **+** to open the Switch keyboard. Text fields use the system's QWERTY mode and accept printable ASCII. Number fields use the numeric keypad. To name a save, select the slot with **A** first. Confirm the keyboard entry, then press **A** in the game to submit the field. A USB keyboard can also fill in the fields directly.
-- The music settings' **Browse** entries can navigate the SD card from `sdmc:/`. Select a directory or an M3U playlist for level music, or an individual track for the main menu, briefings, credits, escape sequence, or ending. Relative paths in an SD card playlist are resolved from the playlist's directory.
-- In the file browser, **L/R** jump to the first or last entry. D-pad left or right moves one page back or forward.
-- In **Options → Controls → Customize Joystick**, press **A** to start a binding, **X** to clear it, or hold **−** and press **X** to reset the screen's bindings. While assigning an input, press **−** to cancel. If you have a pilot from the keyboard-and-mouse build, check **Use joystick** in Controls and reset the joystick bindings to load the Switch defaults.
-- **L3** and **R3** open the **Weapon Wheel** by default. Both bindings can be changed in **Customize Joystick**. Hold either button and aim the left stick to select a primary weapon and the right stick to select a secondary weapon. Release the last held button to confirm the highlighted sectors. Center a stick to cancel its selection. In handheld mode, touch the screen to open the wheels, drag to a sector, and lift your finger to select it. Two fingers can select from both wheels independently.
-- The fight continues while the wheels are open by default. Enable **Pause Game in Weapon Wheel** under **Controls** to pause during selection in single-player mode. Multiplayer games always continue during selection. The sticks control the wheels while you hold a wheel button and control the ship when you use touch alone.
-- To bind tilt in **Customize Joystick**, press **A** on an axis field, then tilt the controller. **AX** measures left and right tilt with the controller held level at zero. Check **Enable 2nd Accelerometer** in **Controls** while holding the controller in your usual grip to set the second tilt axis's zero. Select **Reset Zero position** whenever your grip changes. The zero angle is saved with the pilot and logged in `gamelog.txt` along with the sensor readings. Both axes reach full input at 45° in either direction. When using paired Joy-Con, tilt the right Joy-Con.
-- The default left stick controls thrust and sideways movement. The right stick turns and pitches. **AX** controls roll. **AY** controls vertical movement once the second accelerometer is enabled, and **L/ZL** also move up and down. **ZR/R** fire the primary and secondary weapons, **+** opens the map, and **−** opens the game menu. D-pad left and right cycle primary and secondary weapons. In Descent II, **A** activates the afterburner, and D-pad up and down toggle the headlight and transfer energy to shields. Reset the joystick bindings to apply these defaults to an existing pilot.
-- **X** opens the delete prompt for the selected pilot or demo. Hold **−** and press **X** to open the high-score reset prompt. In the weapon priority lists, hold **X** while pressing D-pad up or down to move one row, and left or right to move to the first or last row. The existing USB shortcuts also cover demo format conversion and Descent II marker deletion.
-- During demo playback, the D-pad and left stick act as arrow keys. Up resumes playback, down pauses, and left or right steps one frame. Hold **L** with left or right to rewind or fast-forward. Hold **R** with left or right to jump to the beginning or end. **−** exits playback.
+### Menus and text entry
 
-## Multiplayer
+- Menus: navigate with the D-pad or left stick. Press **A** to confirm and **B** to go back.
+- Game: **−** opens the game menu.
+- Map: **−** closes the map.
+- Briefings: **A** advances and **B** skips. Either button skips a title screen or movie.
+- Text fields: **+** to edit a focused text field with the system keyboard.
+- Control bindings: **X** to clear, hold **−** and press **X** to restore defaults, press **−** by itself to cancel an active binding.
+- File browser (music): **L** or **R** to jump to the first or last entry. D-pad **Left** or **Right** changes pages.
+- Pilot select: Press **X** to open the delete prompt for the selected pilot.
+- Demo select: Press **X** to open the delete prompt for the selected demo.
+- Demo playback: **Up** resumes playback, **Down** pauses, and **Left** or **Right** steps one frame. Hold **L** and press **Left** or **Right** to rewind or fast-forward, or hold **R** and press **Left** or **Right** to jump to the start or end.
+- High scores: hold **−** and press **X** to open the high-score reset prompt.
+- Weapon priority lists: hold **X** and press Up or Down to move a weapon one row, or Left or Right to move it to the first or last row.
+- Everywhere: **−** acts as the **Escape** key.
 
-Switch and PC players can use the same UDP session. Launch the same game (D1X or D2X) on each device with matching Rebirth versions and game data. Install the same mission files on each device when playing an add-on mission.
+For USB keyboard shortcuts, see **Game System Keys**, **Netgame System Keys**, and **Demo System Keys** under **Options → Controls**.
 
-1. On the host, choose **Multiplayer → Host Game**, select a mission and mode, then choose **Start Game** to open the lobby.
-2. On each guest, choose **Multiplayer → Find LAN Games**, select the session, then choose **Join Game**. On Switch, **Y** rescans and D-pad left or right changes pages.
-3. In the Switch host's lobby, use **A** to toggle player selection, then select **Start Game**. On a PC host, press **Enter** to begin.
+### Default flight controls
 
-If discovery fails, choose **Join Game Manually** and enter the host's IPv4 address. Press **+** on Switch to edit the address or port, then **A** to connect. Keep **Game Port** at **42424** unless the host changed it in **Advanced Options**. Outside your local network, use the host's public IPv4 address and forward the host's UDP game port on its router.
+| Control | Action |
+| --- | --- |
+| Left stick | Throttle and sideways movement |
+| Right stick | Turn and pitch |
+| **L** / **ZL** | Move up / down |
+| **ZR** / **R** | Fire primary / secondary weapon |
+| **Y** / **B** / **X** | Fire flare / drop bomb / rear view |
+| D-pad Left / Right | Cycle primary / secondary weapon |
+| **+** / **−** | Automap / game menu |
+| **L3** or **R3** | Open the weapon wheels |
+| **A** | Afterburner in Descent II |
+| D-pad Up / Down | Headlight / energy-to-shield transfer in Descent II |
 
-## Playing ripped CD audio
+To remap controls, go to **Options → Controls → Customize Joystick**. Press **A** to start a binding, **X** to clear one, or hold **−** and press **X** to restore defaults. Press **−** by itself to cancel an active binding. For an existing pilot, enable **Use joystick** and restore the defaults to apply the Switch layout.
 
-Since the Nintendo Switch lacks a CD drive, rip the audio tracks on a computer and play them from the SD card using Jukebox. Use Ogg Vorbis (`.ogg`) or MP3 (`.mp3`). If your rip is in WAV format, convert each audio track first. For example, use FFmpeg to convert a track to Ogg Vorbis.
+### Tilt controls
+
+The default layout uses **AX** for roll and **AY** for vertical movement. **AX** reads left/right tilt with the controller level at zero. To use forward/back tilt, hold the controller in your normal playing position and turn on **Enable 2nd accelerometer** under **Options → Controls**. Select **Reset zero position** if you change how you hold it (vertical, horizontal or any other angle).
+
+Both axes reach full input at 45° of tilt in either direction. With paired Joy-Cons, tilt the right Joy-Con. To reassign an axis, start a binding in **Customize Joystick** and tilt in the direction you want to use.
+
+### Weapon wheels
+
+Hold **L3** or **R3** (by default), then tilt the left stick toward a primary weapon and the right stick toward a secondary weapon. Release the held wheel buttons to confirm the highlighted choices. Center a stick before releasing to keep the current weapon on that side.
+
+On the handheld touchscreen, touch to open the wheels, drag to a weapon, and lift your finger to select it. Use two fingers to pick a weapon on each side independently.
+
+Enable **Pause Game in Weapon Wheel** under **Controls** if you prefer to pause during selection in single-player games. Multiplayer games run while the wheels are open.
+
+### In-game menu
+
+Press **−** in a level to open **Game Menu**.
+
+Besides standard save/load/options/abort there are:
+- **Jukebox** control - play/pause/previous/next (if enabled).
+- **Start Demo Recording** or **Stop Demo Recording** to start/stop demo recording.
+
+Additionally, in Descent II:
+- **Guide-Bot** to pick a goal or rename it.
+- **Windows** to set the left and right cockpit views.
+- **Drop Marker** to drop a marker, don't forget to press **+** to enter a label.
+
+
+## Graphics and display
+
+The game resolution is fully automatic. The game uses the resolution reported by the system: 1280×720 in handheld mode or TV resolution in docked mode. You can switch between portable and docked modes seamlessly.
+
+You can enable anisotropic filtering, colored dynamic light, transparency effects, VSync, 4× multisampling, and HUD options just like on the other platforms.
+
+
+## Music
+
+Just like on other platforms, under **Options → Sound & Music**, choose **Built-in/Addon Music** for the original MIDI soundtrack or **Jukebox** for your own music.
+
+1. Copy Ogg Vorbis (`.ogg`) or MP3 (`.mp3`) tracks to a folder on the SD card, such as `sdmc:/Music/Descent/`.
+2. Open **Path for level music (Browse...)** and select an M3U playlist or open a folder and choose `<this directory>`.
+3. Use the other **Browse...** entries to assign individual tracks for the main menu, briefings, credits, escape sequence, and ending.
+
+In the file browser, press **L** or **R** to jump to the first or last entry. D-pad **Left** or **Right** changes pages. In a level, open **Game Menu → Jukebox** to play or pause, or select the previous or next track.
+
+### Playing ripped CD audio
+
+Since the Nintendo Switch lacks a CD drive, rip the audio tracks on a computer and play them from the SD card through Jukebox. Use Ogg Vorbis or MP3 so the music browser can list the tracks. For a WAV rip, you can convert each track with FFmpeg.
 
 ```sh
 ffmpeg -i 06.wav -c:a libvorbis -q:a 5 06.ogg
 ```
 
-1. Copy the tracks to a folder on the SD card, such as `sdmc:/Music/Descent/`. Track filenames are arbitrary.
-2. In **Options → Sound & Music**, set **Music type** to **Jukebox**.
-3. In **Path for level music (Browse...)**, select a folder containing just the level tracks or select an M3U playlist. An M3U lists one track per line in playback order. Relative paths are resolved from the playlist's directory.
-4. Select **One track per level** to play the first listed track on level 1, the second on level 2, and so on. The list wraps when there are more levels than tracks.
-5. Assign the other tracks individually with **Main menu (Browse...)**, **Briefing (Browse...)**, **Credits (Browse...)**, **Escape sequence (Browse...)**, and **Game ending (Browse...)**.
-
-### Example for the 14-track Descent Macintosh CD
-
-Track 01 contains the game data. If your rip numbers only the audio files, its first file corresponds to CD track 02. The following example uses filenames that match the original CD track numbers.
+On the 14-track Descent Macintosh CD, track 01 contains the game data. If your rip starts numbering at the first audio track, its first file corresponds to CD track 02. With filenames matching the CD track numbers, use the following mapping.
 
 | File | Music setting |
 | --- | --- |
@@ -80,7 +129,7 @@ Track 01 contains the game data. If your rip numbers only the audio files, its f
 | `06.ogg`–`13.ogg` | Level music |
 | `14.ogg` | Game ending |
 
-Save this as `levels.m3u` next to the tracks and select it in **Path for level music (Browse...)**.
+For level music, save the following as `levels.m3u` next to the tracks and choose it in **Path for level music (Browse...)**.
 
 ```text
 06.ogg
@@ -93,37 +142,67 @@ Save this as `levels.m3u` next to the tracks and select it in **Path for level m
 13.ogg
 ```
 
-## Testing
+Don't forget to select **One track per level**.
 
-The accelerated renderer uses SDL2 with an explicit OpenGL ES 1.1 context. On Switch, the game takes its resolution from the system display mode at startup and checks for changes while running. Change the TV resolution in System Settings; there is no resolution or window mode picker in the Switch build. If the system query is unavailable, startup and dock transitions fall back to 1280×720 in handheld mode and 1920×1080 in docked mode.
 
-The [fixed-function probe](../scripts/switch/gl-probe/README.md) passed at 1280×720 in Ryujinx with both ES 1.1 and an explicitly requested desktop compatibility profile. Merely asking for version 2.1 without setting the profile returned ES 3.2 and a black frame. The port uses ES 1.1 because the existing engine path links directly against the Switch Mesa portlib.
+## Multiplayer
 
-For a separate Ryujinx 1.4 test profile, create a fresh directory and point its virtual SD card at the staged test tree. This does not change the emulator's normal profile:
+Use the same game (D1X or D2X), compatible Rebirth versions, and matching mission data on each device. For an add-on mission, install the same files for all players.
+
+1. On the host, choose **Multiplayer → Host Game**, choose a mission and a mode such as **Cooperative** or **Anarchy**, then select **Start Game** to open the lobby.
+2. On each guest, choose **Multiplayer → Find LAN Games**, select the session, then choose **Join Game**. On Switch, **Y** rescans and D-pad Left or Right changes pages.
+3. In the Switch host's lobby, press **A** on a player to change their selection, then choose **Start Game** to start the level. On a PC host, press **Enter** to start.
+
+If discovery fails, choose **Join Game Manually** and enter the host's IPv4 address. On Switch, press **+** to edit the address or port, then **A** to connect. **Game Port** defaults to **42424** and can be changed by the host in **Advanced Options**. For direct connections over the internet, connect to the host's public IPv4 address and forward the chosen UDP game port on the host's router.
+
+Use a USB keyboard for in-game chat and message macros. **F8** opens chat.
+
+**Do not suspend the game** (open the Nintendo Switch system menu, on-screen keyboard) during multiplayer.
+
+
+## Build from source
+
+On Debian or Ubuntu with devkitPro installed, run these commands from the repository root.
 
 ```sh
-mkdir -p build/switch/ryujinx
-ln -s "$PWD/build/switch/test-sd" build/switch/ryujinx/sdcard
-Ryujinx --no-gui --root-data-dir "$PWD/build/switch/ryujinx" \
-    --enable-keyboard --enable-mouse "$PWD/build/switch/test-sd/switch/d1x-rebirth.nro"
+sudo dkp-pacman -S --needed switch-dev switch-sdl2 switch-sdl2_image switch-sdl2_mixer switch-physfs switch-mesa
+sudo apt-get install scons python3 pkg-config imagemagick freepats
+bash scripts/switch/build.sh
+bash scripts/switch/stage-sd.sh
 ```
 
-Run `d2x-rebirth.nro` the same way.
+The build writes both NROs to `build/switch/` and embeds the Homebrew Menu icons. Staging assembles the installable SD layout in `build/switch/sd/`.
 
-For a display regression test in Ryujinx 1.4, launch once with `--disable-docked-mode` and once without it. Check the `Switch drawable` line in the game's `saves/gamelog.txt` or the dimensions of an in-game screenshot (the host emulator window can stay the same size). The Switch game produced 1920×1080 docked and 1280×720 handheld in Ryujinx. A diagnostic build that substituted the system API's return values also resized from 1920×1080 to 720×480 in a level and back to 1280×720 with the automap open. On hardware, test dock/undock with the game open and compare a fixed TV resolution with Automatic in System Settings.
+To prepare a local test card with PC retail data, point the script at your game installations. Either game may be omitted.
 
-**Verified in Ryujinx 1.4.0 with PC retail data:** both games created a pilot using the emulated keyboard, rendered the first level, responded to flight controls and mouse fire, and loaded a saved game in a new emulator process. The staged FreePats bank was present during the audio tests; no external MIDI player or pre-rendered music files were used.
+```sh
+python3 scripts/switch/stage-data.py build/switch/test-sd \
+    --d1 /path/to/DESCENT --d2 /path/to/DESCENT2
+bash scripts/switch/stage-sd.sh build/switch/test-sd
+```
 
-The controller smoke test in Ryujinx 1.4.0 covered pilot creation through the emulated keyboard applet, both games' first levels, map entry and exit, saving from the game menu, and loading after restarting the emulator. For a controller-only emulator run, map a host device to Player 1 and omit `--enable-keyboard` and `--enable-mouse` to keep the guest USB devices disabled.
 
-On hardware, the controller smoke test should cover handheld controls, paired Joy-Con, a Pro Controller, reconnecting, and confirming or cancelling the system keyboard. To check the USB path and audio, create a pilot, start the first level, move and fire, check that level music continues over the effects, save with Alt+F2, exit, relaunch and choose Load Game.
+## Development
 
-## Development on hardware with NXLink
+### Testing in Ryujinx
 
-Install the game data and MIDI bank on the SD card once. In Homebrew Menu, press **Y** to activate NetLoader. Then run this from the PC on the same network, replacing the address with the console's address:
+Use a separate profile and point its virtual SD card at the test tree.
+
+```sh
+profile=$(mktemp -d "$PWD/build/switch/ryujinx-test.XXXXXX")
+ln -s "$PWD/build/switch/test-sd" "$profile/sdcard"
+Ryujinx --no-gui --root-data-dir "$profile" \
+    "$PWD/build/switch/test-sd/switch/d1x-rebirth.nro"
+```
+
+Substitute `d2x-rebirth.nro` to test Descent II. Map a controller to Player 1 for controller testing. Add `--enable-keyboard --enable-mouse` to test USB input. To compare handheld and docked resolutions, launch with and without `--disable-docked-mode` and check the `Switch drawable` line in the game's `saves/gamelog.txt`.
+
+### Testing on hardware with NXLink
+
+Install the data and MIDI bank on the SD card first. Press **Y** in Homebrew Menu to open NetLoader. On a PC on the same network, replace `SWITCH_IP` with the console's IP address and run the following.
 
 ```sh
 nxlink -a SWITCH_IP -s build/switch/d1x-rebirth.nro
 ```
 
-`-s` keeps a listener for the game's console logs. A successful connection starts with `DXX-Rebirth: NXLink logging connected.` Game logs use a dedicated socket; stdout and stderr remain attached to their original devices. Upload, logging and return to Homebrew Menu after quitting Descent were verified on a physical Switch. The `DXX-Rebirth: engine shutdown complete.` line only confirms engine cleanup; verify the loader return on the console. If upload succeeds but no logs appear, check whether the Switch can connect back to the PC on TCP port 28771. The SD `gamelog.txt` still works without a receiver. NXLink does not stream video or forward input.
+The `-s` option listens for game logs. If the upload succeeds and no logs arrive, check the connection from the Switch back to the PC on TCP port 28771. Logs are also written to the game's `saves/gamelog.txt`.
