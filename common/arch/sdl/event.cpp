@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #ifdef __SWITCH__
 #include <utility>
+#include "switch-controller.h"
 #endif
 #include "event.h"
 #include "key.h"
@@ -124,6 +125,7 @@ window_event_result event_poll()
 		state.highest_result = event_send(d_event{event_type::input_focus_lost});
 	if (g_pRebirthSDLMainWindow)
 		switch_update_display_window(*g_pRebirthSDLMainWindow);
+	switch_poll_controller();
 #endif
 	for (;;)
 	{
@@ -245,6 +247,7 @@ void event_poll_state::process_event_batch(const std::ranges::subrange<const SDL
 				result = gc_axis_handler(&event.caxis);
 				break;
 #endif
+#ifndef __SWITCH__
 			case SDL_CONTROLLERDEVICEADDED:
 				if (CGameArg.CtlNoJoystick)
 					continue;
@@ -255,6 +258,7 @@ void event_poll_state::process_event_batch(const std::ranges::subrange<const SDL
 					continue;
 				result = gc_device_removed(&event.cdevice);
 				break;
+#endif
 #endif
 			case SDL_JOYBUTTONDOWN:
 			case SDL_JOYBUTTONUP:
