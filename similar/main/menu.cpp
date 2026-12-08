@@ -1686,8 +1686,8 @@ class input_config_menu_items
 
 #if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
 #define DXX_INPUT_CONFIG_ACCELEROMETER(VERB) \
-	DXX_MENUITEM(VERB, CHECK, "Enable 2nd accelerometer", opt_enable_ay, PlayerCfg.Accelerometer.ay_enabled) \
-	DXX_MENUITEM(VERB, MENU, "Reset zero position", opt_reset_ay_zero) \
+	DXX_MENUITEM(VERB, CHECK, "Enable 2nd (AY) accelerometer", opt_enable_ay, PlayerCfg.Accelerometer.ay_enabled) \
+	DXX_MENUITEM(VERB, MENU, "Reset AY zero position", opt_reset_ay_zero) \
 	DXX_MENUITEM(VERB, TEXT, "", opt_label_blank_accelerometer)
 #else
 #define DXX_INPUT_CONFIG_ACCELEROMETER(VERB)
@@ -1803,8 +1803,8 @@ void input_config_menu::reset_ay_zero_position()
 	m[opt_enable_ay].value = config.ay_enabled;
 	update_ay_reset_item();
 	nm_messagebox_str(menu_title{nullptr}, {TXT_OK}, menu_subtitle{zero ?
-		"AY zero position saved.\nReset it whenever you change your grip." :
-		"Could not set AY zero position.\nHold the controller steady and try again."});
+		"AY zero position saved.\nReset it whenever\nyou change your grip." :
+		"Could not set AY zero position.\nHold the controller steady\nand try again."});
 }
 #endif
 
