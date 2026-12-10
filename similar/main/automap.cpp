@@ -987,7 +987,7 @@ static void draw_automap(fvcobjptr &vcobjptr, automap &am, fix eye = 0)
 #elif DXX_BUILD_DESCENT == 2
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
 		const auto &s1{""};
-		const auto &s2{"Press + to open Markers menu"};
+		const auto &s2{"Hold - and + to open Markers menu"};
 #else
 		const auto &s1{"F9/F10 Changes viewing distance"};
 		const auto s2{TXT_AUTOMAP_MARKER};
@@ -1259,7 +1259,7 @@ static window_event_result automap_process_input(const d_event &event, automap &
 {
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
 #if DXX_BUILD_DESCENT == 2
-	if (switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_START))
+	if (switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_START) && switch_controller_take_minus_combo())
 	{
 		show_automap_markers_menu();
 		return window_event_result::handled;

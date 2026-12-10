@@ -731,7 +731,7 @@ std::array<int, 4> switch_controller_stick_axes()
 		gc_axis_values[SDL_CONTROLLER_AXIS_RIGHTX], gc_axis_values[SDL_CONTROLLER_AXIS_RIGHTY]};
 }
 
-bool switch_controller_take_reset()
+bool switch_controller_take_minus_combo()
 {
 	if (!switch_back_window || switch_back_window != window_get_front())
 		return false;
