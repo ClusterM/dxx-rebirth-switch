@@ -1687,18 +1687,20 @@ class input_config_menu_items
 #if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
 #define DXX_INPUT_CONFIG_ACCELEROMETER(VERB) \
 	DXX_MENUITEM(VERB, CHECK, "Enable 2nd (AY) accelerometer", opt_enable_ay, PlayerCfg.Accelerometer.ay_enabled) \
-	DXX_MENUITEM(VERB, MENU, "Reset AY zero position", opt_reset_ay_zero) \
-	DXX_MENUITEM(VERB, TEXT, "", opt_label_blank_accelerometer)
+	DXX_MENUITEM(VERB, MENU, "Reset AY zero position", opt_reset_ay_zero)
 #else
 #define DXX_INPUT_CONFIG_ACCELEROMETER(VERB)
 #endif
 
 #ifdef __SWITCH__
-#define DXX_INPUT_CONFIG_WEAPON_WHEEL(VERB) \
-	DXX_MENUITEM(VERB, CHECK, "Pause Game in Weapon Wheels", opt_pause_in_weapon_wheel, PlayerCfg.PauseInWeaponWheel) \
-	DXX_MENUITEM(VERB, TEXT, "", opt_label_blank_weapon_wheel)
+#define DXX_INPUT_CONFIG_SWITCH_FEATURES(VERB) \
+	DXX_MENUITEM(VERB, TEXT, "Nintendo Switch Features:", opt_label_switch_features) \
+	DXX_MENUITEM(VERB, CHECK, "HD Rumble", opt_hd_rumble, PlayerCfg.HDRumble) \
+	DXX_INPUT_CONFIG_ACCELEROMETER(VERB) \
+	DXX_MENUITEM(VERB, CHECK, "Pause game in weapon wheels", opt_pause_in_weapon_wheel, PlayerCfg.PauseInWeaponWheel) \
+	DXX_MENUITEM(VERB, TEXT, "", opt_label_blank_switch_features)
 #else
-#define DXX_INPUT_CONFIG_WEAPON_WHEEL(VERB)
+#define DXX_INPUT_CONFIG_SWITCH_FEATURES(VERB)
 #endif
 
 #define DXX_INPUT_CONFIG_MENU(VERB)	\
@@ -1710,8 +1712,7 @@ class input_config_menu_items
 	DXX_MENUITEM(VERB, MENU, "Customize Mouse", opt_ic_confmouse)	\
 	DXX_MENUITEM(VERB, MENU, "Customize Weapon Keys", opt_ic_confweap)	\
 	DXX_MENUITEM(VERB, TEXT, "", opt_label_blank_customize)	\
-	DXX_INPUT_CONFIG_ACCELEROMETER(VERB) \
-	DXX_INPUT_CONFIG_WEAPON_WHEEL(VERB) \
+	DXX_INPUT_CONFIG_SWITCH_FEATURES(VERB) \
 	DXX_MENUITEM(VERB, TEXT, "Mouse Control Type:", opt_label_mouse_control_type)	\
 	DXX_MENUITEM(VERB, RADIO, "Normal", opt_mouse_control_normal, PlayerCfg.MouseFlightSim == 0, optgrp_mouse_control_type)	\
 	DXX_MENUITEM(VERB, RADIO, "FlightSim", opt_mouse_control_flightsim, PlayerCfg.MouseFlightSim == 1, optgrp_mouse_control_type)	\
@@ -1767,7 +1768,7 @@ public:
 #endif
 #undef DXX_INPUT_CONFIG_MENU
 #undef DXX_INPUT_CONFIG_ACCELEROMETER
-#undef DXX_INPUT_CONFIG_WEAPON_WHEEL
+#undef DXX_INPUT_CONFIG_SWITCH_FEATURES
 #undef DXX_INPUT_CONFIG_JOYSTICK_AXIS_ITEM
 #undef DXX_INPUT_CONFIG_JOYSTICK_ITEM
 };
@@ -1853,6 +1854,8 @@ window_event_result input_config_menu::event_handler(const d_event &event)
 			if (citem == opt_mouse_control_normal)
 				PlayerCfg.MouseFlightSim = 0;
 #ifdef __SWITCH__
+			if (citem == opt_hd_rumble)
+				PlayerCfg.HDRumble = items[citem].value != 0;
 			if (citem == opt_pause_in_weapon_wheel)
 				PlayerCfg.PauseInWeaponWheel = items[citem].value != 0;
 #endif

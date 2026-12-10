@@ -150,6 +150,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #ifdef __SWITCH__
 constexpr const char *weapon_wheel_button_keys[]{"weapon_wheel_button1", "weapon_wheel_button2"};
 #define WEAPON_WHEEL_PAUSE_TEXT "weapon_wheel_pause"
+#define HD_RUMBLE_TEXT "hd_rumble"
 #endif
 #if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
 #define ACCELEROMETER_AY_ENABLED_TEXT "accelerometer_ay_enabled"
@@ -276,6 +277,7 @@ void new_player_config()
 	PlayerCfg.ControlType |= CONTROL_USING_MOUSE;
 	PlayerCfg.WeaponWheelButtons = default_weapon_wheel_buttons;
 	PlayerCfg.PauseInWeaponWheel = false;
+	PlayerCfg.HDRumble = true;
 #if DXX_MAX_AXES_PER_JOYSTICK
 	PlayerCfg.Accelerometer = {};
 #endif
@@ -470,6 +472,11 @@ static void read_player_dxx(const char *filename)
 				if (!strcmp(line, WEAPON_WHEEL_PAUSE_TEXT))
 				{
 					PlayerCfg.PauseInWeaponWheel = strcmp(value, "0") != 0;
+					continue;
+				}
+				if (!strcmp(line, HD_RUMBLE_TEXT))
+				{
+					PlayerCfg.HDRumble = strcmp(value, "0") != 0;
 					continue;
 				}
 				for (auto &&[key, binding] : zip(weapon_wheel_button_keys, PlayerCfg.WeaponWheelButtons))
@@ -914,6 +921,7 @@ static int write_player_dxx(const char *filename)
 		for (const auto &[key, binding] : zip(weapon_wheel_button_keys, PlayerCfg.WeaponWheelButtons))
 			PHYSFSX_printf(fout, "%s=%u\n", key, static_cast<unsigned>(binding));
 		PHYSFSX_printf(fout, WEAPON_WHEEL_PAUSE_TEXT "=%d\n", PlayerCfg.PauseInWeaponWheel);
+		PHYSFSX_printf(fout, HD_RUMBLE_TEXT "=%d\n", PlayerCfg.HDRumble);
 #endif
 #if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
 	const auto &accelerometer = PlayerCfg.Accelerometer;
