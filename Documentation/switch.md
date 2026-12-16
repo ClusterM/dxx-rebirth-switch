@@ -11,6 +11,7 @@
 - **Controller and USB input.** Play with handheld controls, paired Joy-Con controllers, a Pro Controller, or a USB keyboard and mouse. Controller buttons and axes can be remapped per pilot.
 - **Controller-friendly menus.** Save and load, change settings, record and play back demos, and control Jukebox from the controller. Descent II also exposes Guide-Bot commands, cockpit windows, and marker placement in the in-game menu.
 - **Tilt controls.** Bind left/right and forward/back tilt to flight controls using the accelerometer in the console or controller.
+- **HD Rumble.** The controller vibrates when you take damage, when your ship explodes, during the escape-tunnel explosions at the end of a level, and while a homing missile has a lock on you.
 - **Weapon wheels.** Hold a wheel button and use the two sticks to select primary and secondary weapons. In handheld mode, you can also select weapons by touch.
 - **Cross-platform multiplayer.** Host or join UDP games with other Switch consoles and compatible DXX-Rebirth builds on other platforms.
 - **Add-on missions.** Load custom missions from the SD card alongside the original campaigns.
@@ -69,9 +70,20 @@ To remap controls, go to **Options → Controls → Customize Joystick**. Press 
 
 ### Tilt controls
 
-The default layout uses **AX** for roll and **AY** for vertical movement. **AX** reads left/right tilt with the controller level at zero. To use forward/back tilt, hold the controller in your normal playing position and turn on **Enable 2nd (AY) accelerometer** under **Options → Controls**. Select **Reset AY zero position** if you change how you hold it (vertical, horizontal or any other angle).
+The default layout uses **AX** for roll and **AY** for vertical movement. **AX** reads left/right tilt with the controller level at zero. To use forward/back tilt, hold the controller in your normal playing position and turn on **Enable 2nd (AY) accelerometer** under **Options → Controls**, in **Nintendo Switch Features**. Select **Reset AY zero position** if you change how you hold it (vertical, horizontal or any other angle).
 
 Both axes reach full input at 45° of tilt in either direction. With paired Joy-Con controllers, tilt the right Joy-Con. To reassign an axis, start a binding in **Customize Joystick** and tilt in the direction you want to use.
+
+### HD Rumble
+
+HD Rumble is on by default. Turn it off with **HD Rumble** under **Options → Controls**, in **Nintendo Switch Features**. The choice is saved with the pilot.
+
+The controller vibrates in these situations:
+- **Damage.** Each hit produces a short jolt. Stronger hits feel heavier and last longer. You feel hits even while invulnerable.
+- **Ship explosion.** Your ship explodes with a powerfull rumble.
+- **Missile lock.** A homing missile lock produces a light buzz. It gets higher and stronger as the missile approaches, in step with the LOCK warning.
+- **Level exit.** In the escape tunnel, each explosion behind you rumbles.
+
 
 ### Weapon wheels
 
@@ -79,7 +91,7 @@ Hold **L3** or **R3** (by default), then tilt the left stick toward a primary we
 
 On the handheld touchscreen, touch to open the wheels, drag to a weapon, and lift your finger to select it. Use two fingers to pick a weapon on each side independently.
 
-Enable **Pause Game in Weapon Wheels** under **Controls** if you prefer to pause during selection in single-player games. Multiplayer games run while the wheels are open.
+Enable **Pause game in weapon wheels** under **Options → Controls**, in **Nintendo Switch Features**, if you prefer to pause during selection in single-player games. Multiplayer games run while the wheels are open.
 
 ### In-game menu
 

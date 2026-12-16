@@ -106,6 +106,9 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #endif
 #include "event.h"
 #include "window.h"
+#ifdef __SWITCH__
+#include "switch-controller.h"
+#endif
 
 #if DXX_USE_EDITOR
 #include "editor/editor.h"
@@ -1858,6 +1861,7 @@ window_event_result game_window::event_handler(const d_event &event)
 #ifdef __SWITCH__
 			event_capture_game_touch(false);
 			cancel_weapon_wheel();
+			rumble_stop();
 #endif
 			if (!((+(Game_mode & GM_MULTI) && (Newdemo_state != ND_STATE_PLAYBACK)) && Endlevel_sequence == endlevel_sequence::off) )
 				stop_time();
@@ -1875,6 +1879,7 @@ window_event_result game_window::event_handler(const d_event &event)
 #ifdef __SWITCH__
 		case event_type::input_focus_lost:
 		case event_type::controller_disconnected:
+			rumble_stop();
 			cancel_weapon_wheel();
 			Controls = {};
 			return window_event_result::handled;
@@ -1949,6 +1954,7 @@ window_event_result game_window::event_handler(const d_event &event)
 #ifdef __SWITCH__
 			event_capture_game_touch(false);
 			cancel_weapon_wheel();
+			rumble_stop();
 #endif
 			digi_stop_digi_sounds();
 

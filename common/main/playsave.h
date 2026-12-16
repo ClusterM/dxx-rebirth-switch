@@ -196,6 +196,7 @@ struct player_config : prohibit_void_ptr<>
 #ifdef __SWITCH__
 	std::array<uint8_t, 2> WeaponWheelButtons{default_weapon_wheel_buttons};
 	bool PauseInWeaponWheel{};
+	bool HDRumble{true};
 #endif
 	ubyte MouseFlightSim;
 	enumerated_array<int, 6, player_config_mouse_index> MouseSens;
