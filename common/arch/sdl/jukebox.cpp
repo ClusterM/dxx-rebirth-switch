@@ -119,6 +119,11 @@ void jukebox_unload()
 	JukeboxSongs.unload();
 }
 
+bool jukebox_has_tracks()
+{
+	return JukeboxSongs.list && CGameCfg.CMLevelMusicTrack.count != 0;
+}
+
 const std::array<file_extension_t, 5> jukebox_exts{{
 	SONG_EXT_HMP,
 	SONG_EXT_MID,
@@ -269,6 +274,7 @@ void jukebox_load()
 
 		if (!JukeboxSongs.list)
 		{
+			CGameCfg.CMLevelMusicTrack = {};
 			return;
 		}
 		std::size_t count = 0;
@@ -317,7 +323,7 @@ void jukebox_select_track(const level_music_request request)
 // Advance through the playlist after a track finishes.
 static void jukebox_hook_next()
 {
-	if (!JukeboxSongs.list || !CGameCfg.CMLevelMusicTrack.count)
+	if (!jukebox_has_tracks())
 		return;
 	jukebox_select_track(level_music_request::next);
 	jukebox_play();

@@ -373,6 +373,9 @@ struct newmenu : newmenu_layout, window, mixin_trackable_window
 	{
 	}
 	std::shared_ptr<int> rval;			// Pointer to return value (for polling newmenus)
+#ifdef __SWITCH__
+	bool enter_changes_radio_or_check{false};
+#endif
 	virtual window_event_result event_handler(const d_event &) override;
 	static int process_until_closed(newmenu *);
 };
