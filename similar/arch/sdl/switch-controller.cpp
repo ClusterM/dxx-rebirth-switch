@@ -436,8 +436,18 @@ HidSixAxisSensorHandle switch_controller_sensor()
 		static_cast<HidNpadStyleTag>(active_style & HidNpadStyleSet_NpadFullCtrl);
 	const bool pair = style == HidNpadStyleTag_NpadJoyDual;
 	std::array<HidSixAxisSensorHandle, 2> handles{};
-	if (R_FAILED(hidGetSixAxisSensorHandles(handles.data(), pair ? 2 : 1, id, style)))
+	const auto rc = hidGetSixAxisSensorHandles(handles.data(), pair ? 2 : 1, id, style);
+	static Result last_failure{};
+	if (R_FAILED(rc))
+	{
+		if (last_failure != rc)
+			con_printf(CON_NORMAL, "Switch motion: no sensor handles for Npad %u style %#x (%#x)", id, style, rc);
+		last_failure = rc;
 		return {};
+	}
+	if (last_failure)
+		con_printf(CON_NORMAL, "Switch motion: sensor handles restored for Npad %u style %#x", id, style);
+	last_failure = 0;
 	return handles[pair]; // Prefer the right Joy-Con of a complete pair.
 }
 
