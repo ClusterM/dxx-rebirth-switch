@@ -939,8 +939,12 @@ static void do_jukebox_menu()
 		const auto item = static_cast<const d_select_event &>(event).citem;
 		if (item == 0)
 			songs_pause_resume();
-		else if (!songs_step_jukebox_track(Current_level_num, item == 1 ? level_music_request::previous : level_music_request::next))
-			nm_messagebox_str(menu_title{nullptr}, {TXT_OK}, menu_subtitle{"Could not play this track."});
+		else
+		{
+			songs_play_level_song(Current_level_num, item == 1 ? level_music_request::previous : level_music_request::next);
+			if (!songs_is_playing())
+				nm_messagebox_str(menu_title{nullptr}, {TXT_OK}, menu_subtitle{"Could not play this track."});
+		}
 		return 1;
 	};
 	newmenu_do2(menu_title{nullptr}, menu_subtitle{"Jukebox"}, items, on_select, unused_newmenu_userdata);

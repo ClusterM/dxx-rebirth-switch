@@ -274,7 +274,6 @@ void jukebox_load()
 
 		if (!JukeboxSongs.list)
 		{
-			CGameCfg.CMLevelMusicTrack = {};
 			return;
 		}
 		std::size_t count = 0;
@@ -323,7 +322,7 @@ void jukebox_select_track(const level_music_request request)
 // Advance through the playlist after a track finishes.
 static void jukebox_hook_next()
 {
-	if (!jukebox_has_tracks())
+	if (!JukeboxSongs.list || !CGameCfg.CMLevelMusicTrack.count)
 		return;
 	jukebox_select_track(level_music_request::next);
 	jukebox_play();

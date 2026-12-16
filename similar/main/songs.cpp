@@ -772,31 +772,6 @@ static void redbook_first_song_func()
 
 // Follow a level or navigate the current music selection.
 
-#if DXX_USE_SDLMIXER
-static bool play_jukebox_level_song(const std::size_t level_songnum)
-{
-	Song_playing.reset();
-	if (!jukebox_play())
-		return false;
-	Song_playing = build_song_number_from_level_song_number(level_songnum);
-	return true;
-}
-
-#ifdef __SWITCH__
-bool songs_step_jukebox_track(const int levelnum, const level_music_request request)
-{
-	if (CGameCfg.MusicType != music_type::Custom || !jukebox_has_tracks())
-		return false;
-
-	mix_stop_music_without_callback();
-	jukebox_select_track(request);
-
-	const auto level_songnum = static_cast<std::size_t>(levelnum > 0 ? std::int64_t{levelnum} - 1 : -std::int64_t{levelnum});
-	return play_jukebox_level_song(level_songnum);
-}
-#endif
-#endif
-
 void songs_play_level_song(const int levelnum, const level_music_request request)
 {
 	Assert( levelnum != 0 );
@@ -905,11 +880,6 @@ void songs_play_level_song(const int levelnum, const level_music_request request
 #if DXX_USE_SDLMIXER
 		case music_type::Custom:
 		{
-			if (!jukebox_has_tracks())
-			{
-				Song_playing.reset();
-				break;
-			}
 			auto &position = CGameCfg.CMLevelMusicTrack;
 			if (CGameCfg.CMLevelMusicPlayOrder == LevelMusicPlayOrder::Random || request != level_music_request::follow_level)
 				jukebox_select_track(request);
@@ -925,7 +895,9 @@ void songs_play_level_song(const int levelnum, const level_music_request request
 			else if (position.count)
 				position.current = level_songnum % position.count;
 
-			play_jukebox_level_song(level_songnum);
+			Song_playing.reset();
+			if (jukebox_play())
+				Song_playing = build_song_number_from_level_song_number(level_songnum);
 
 			break;
 		}
