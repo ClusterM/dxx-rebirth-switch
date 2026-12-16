@@ -27,6 +27,8 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include <stdio.h>
 #include <string.h>
 #include <ranges>
+#include <algorithm>
+#include <vector>
 #include <SDL.h>
 
 #include "digi.h"
@@ -1795,33 +1797,33 @@ namespace dsx {
 namespace {
 
 #if defined(__SWITCH__) && DXX_USE_OGL
-struct vr_calibration_menu_items
+struct vr_alignment_menu_items
 {
-	enum { preview, alignment_hint, lens_spacing, depth, world_scale, oled_preset, lcd_defaults, count };
+	enum { preview, hint, lens_spacing, vertical, lcd_defaults, oled_defaults, count };
 	std::array<newmenu_item, count> m;
 
-	vr_calibration_menu_items()
+	vr_alignment_menu_items()
 	{
 		nm_set_item_text(m[preview], "");
-		nm_set_item_text(m[alignment_hint], "Align the white cross first");
+		nm_set_item_text(m[hint], "Close one eye and center the rings");
 		nm_set_item_number(m[lens_spacing], "Lens spacing (px at 720p)", switch_vr_lens_spacing_px(),
 			switch_vr_min_lens_spacing, switch_vr_max_lens_spacing);
-		nm_set_item_number(m[depth], "Stereo depth (%)", PlayerCfg.VRKitCalibration.depth_percent, 0, 100);
-		nm_set_item_number(m[world_scale], "World scale (%)", PlayerCfg.VRKitCalibration.world_scale_percent,
-			switch_vr_min_world_scale, switch_vr_max_world_scale);
-		nm_set_item_menu(m[oled_preset], "OLED preset (65 mm)");
-		nm_set_item_menu(m[lcd_defaults], "Reset to LCD defaults");
+		nm_set_item_number(m[vertical], "Lens height (px at 720p)", 0, 0, switch_vr_max_lens_vertical_offset);
+		m[vertical].number().min_value = -switch_vr_max_lens_vertical_offset;
+		m[vertical].value = PlayerCfg.VRKitCalibration.lens_vertical_offset_px;
+		nm_set_item_menu(m[lcd_defaults], "Reset to LCD lens centers");
+		nm_set_item_menu(m[oled_defaults], "Reset to OLED lens centers");
 	}
 };
 
-struct vr_calibration_menu final : vr_calibration_menu_items, newmenu
+struct vr_alignment_menu final : vr_alignment_menu_items, newmenu
 {
 	const switch_vr_calibration initial_calibration{PlayerCfg.VRKitCalibration};
 
-	explicit vr_calibration_menu(grs_canvas &src) :
-		newmenu(menu_title{nullptr}, menu_subtitle{"VR Kit calibration"}, menu_filename{nullptr},
+	explicit vr_alignment_menu(grs_canvas &src) :
+		newmenu(menu_title{nullptr}, menu_subtitle{"Lens alignment"}, menu_filename{nullptr},
 			tiny_mode_flag::normal, tab_processing_flag::ignore, adjusted_citem::create(m, lens_spacing),
-			src, draw_box_flag::menu_background, 52)
+			src, draw_box_flag::none, 72)
 	{
 	}
 
@@ -1832,6 +1834,7 @@ struct vr_calibration_menu final : vr_calibration_menu_items, newmenu
 		{
 			case event_type::window_created:
 				switch_vr_set_calibrating(true);
+				switch_vr_set_lens_rings(true);
 				switch_vr_log_calibration();
 				break;
 			case event_type::window_close:
@@ -1839,13 +1842,11 @@ struct vr_calibration_menu final : vr_calibration_menu_items, newmenu
 				if (cfg != initial_calibration)
 					write_player_file();
 				break;
-			case event_type::newmenu_draw:
-			{
-				const auto &area = m[preview];
-				switch_vr_draw_calibration_targets(w_canv, w_canv.cv_bitmap.bm_w / 2,
-					area.y + area.h / 2, std::min<int>(area.h / 5, w_canv.cv_bitmap.bm_w / 20));
+			case event_type::window_draw:
+				// The game and the menus below this one fill the eye images.
+				// Erase them so the rings and this menu sit on black.
+				switch_vr_clear_eyes();
 				break;
-			}
 			case event_type::newmenu_changed:
 			{
 				const auto item = static_cast<const d_change_event &>(event).citem;
@@ -1854,7 +1855,126 @@ struct vr_calibration_menu final : vr_calibration_menu_items, newmenu
 					cfg.lens_spacing_px = m[lens_spacing].value;
 					switch_vr_log_calibration();
 				}
-				else if (item == depth && m[depth].value != cfg.depth_percent)
+				else if (item == vertical && m[vertical].value != cfg.lens_vertical_offset_px)
+				{
+					cfg.lens_vertical_offset_px = m[vertical].value;
+					switch_vr_log_calibration();
+				}
+				break;
+			}
+			case event_type::newmenu_selected:
+			{
+				const auto item = static_cast<const d_select_event &>(event).citem;
+				if (item == lcd_defaults || item == oled_defaults)
+				{
+					cfg.panel = item == oled_defaults ? switch_vr_panel_profile::oled : switch_vr_panel_profile::lcd;
+					cfg.lens_spacing_px = 0;
+					cfg.lens_vertical_offset_px = 0;
+					m[lens_spacing].value = switch_vr_lens_spacing_px();
+					m[vertical].value = 0;
+					switch_vr_log_calibration();
+				}
+				return window_event_result::handled;
+			}
+			default:
+				break;
+		}
+		return newmenu::event_handler(event);
+	}
+};
+
+// Hide the visible menus stacked between the game and `top`, so the game
+// shows through. The front window stays the same, so no window gets
+// activation events.
+std::vector<window *> hide_menus_over_game(window &top)
+{
+	std::vector<window *> hidden;
+	for (auto w = window_get_prev(top); w && w != Game_wind; w = window_get_prev(*w))
+		if (w->is_visible())
+		{
+			w->set_visible(0);
+			hidden.push_back(w);
+		}
+	return hidden;
+}
+
+// Only restore windows that are still open below `top`.
+void show_menus_over_game(window &top, const std::vector<window *> &hidden)
+{
+	for (auto w = window_get_prev(top); w; w = window_get_prev(*w))
+		if (std::ranges::find(hidden, w) != hidden.end())
+			w->set_visible(1);
+}
+
+struct vr_stereo_menu_items
+{
+	enum { preview, hint, depth, world_scale, reset, count };
+	std::array<newmenu_item, count> m;
+	// During a game the menu is drawn over the live view, which shows the
+	// effect of both settings better than the test targets.
+	const bool over_game;
+
+	explicit vr_stereo_menu_items(const bool over_game) :
+		over_game(over_game)
+	{
+		nm_set_item_text(m[preview], "");
+		nm_set_item_text(m[hint], over_game ? "" : "Fuse the white cross, then set depth");
+		nm_set_item_number(m[depth], "Stereo depth (%)", PlayerCfg.VRKitCalibration.depth_percent, 0, 100);
+		nm_set_item_number(m[world_scale], "World scale (%)", PlayerCfg.VRKitCalibration.world_scale_percent,
+			switch_vr_min_world_scale, switch_vr_max_world_scale);
+		nm_set_item_menu(m[reset], "Reset stereo defaults");
+	}
+};
+
+struct vr_stereo_menu final : vr_stereo_menu_items, newmenu
+{
+	const switch_vr_calibration initial_calibration{PlayerCfg.VRKitCalibration};
+	std::vector<window *> hidden_menus;
+
+	explicit vr_stereo_menu(grs_canvas &src, const bool over_game) :
+		vr_stereo_menu_items(over_game),
+		newmenu(menu_title{nullptr}, menu_subtitle{over_game ? nullptr : "Stereo depth"}, menu_filename{nullptr},
+			tiny_mode_flag::normal, tab_processing_flag::ignore, adjusted_citem::create(m, depth),
+			src, over_game ? draw_box_flag::none : draw_box_flag::menu_background, over_game ? 145 : 52)
+	{
+	}
+
+	window_event_result event_handler(const d_event &event) override
+	{
+		auto &cfg = PlayerCfg.VRKitCalibration;
+		switch (event.type)
+		{
+			case event_type::window_created:
+				switch_vr_set_calibrating(true);
+				if (over_game)
+					hidden_menus = hide_menus_over_game(*this);
+				switch_vr_log_calibration();
+				break;
+			case event_type::window_close:
+				switch_vr_set_calibrating(false);
+				show_menus_over_game(*this, hidden_menus);
+				if (cfg != initial_calibration)
+					write_player_file();
+				break;
+			case event_type::window_draw:
+				// Keep the rows readable over the game view.
+				if (over_game)
+					gr_rect(w_canv, 0, m[depth].y - FSPACY(3), w_canv.cv_bitmap.bm_w - 1,
+						m[reset].y + m[reset].h + FSPACY(3), gr_find_closest_color(0, 0, 0));
+				break;
+			case event_type::newmenu_draw:
+			{
+				if (over_game)
+					break;
+				const auto &area = m[preview];
+				switch_vr_draw_stereo_targets(w_canv, w_canv.cv_bitmap.bm_w / 2,
+					area.y + area.h / 2, std::min<int>(area.h / 5, w_canv.cv_bitmap.bm_w / 20));
+				break;
+			}
+			case event_type::newmenu_changed:
+			{
+				const auto item = static_cast<const d_change_event &>(event).citem;
+				if (item == depth && m[depth].value != cfg.depth_percent)
 				{
 					cfg.depth_percent = m[depth].value;
 					switch_vr_log_calibration();
@@ -1868,14 +1988,12 @@ struct vr_calibration_menu final : vr_calibration_menu_items, newmenu
 			}
 			case event_type::newmenu_selected:
 			{
-				const auto item = static_cast<const d_select_event &>(event).citem;
-				if (item == oled_preset || item == lcd_defaults)
+				if (static_cast<const d_select_event &>(event).citem == reset)
 				{
-					cfg.panel = item == oled_preset ? switch_vr_panel_profile::oled : switch_vr_panel_profile::lcd;
-					cfg.lens_spacing_px = 0;
-					cfg.depth_percent = item == oled_preset ? 0 : switch_vr_calibration{}.depth_percent;
-					m[lens_spacing].value = switch_vr_lens_spacing_px();
+					cfg.depth_percent = switch_vr_calibration{}.depth_percent;
+					cfg.world_scale_percent = switch_vr_calibration{}.world_scale_percent;
 					m[depth].value = cfg.depth_percent;
+					m[world_scale].value = cfg.world_scale_percent;
 					switch_vr_log_calibration();
 				}
 				return window_event_result::handled;
@@ -1895,7 +2013,7 @@ struct vr_distortion_menu_items
 	vr_distortion_menu_items()
 	{
 		nm_set_item_text(m[preview], "");
-		nm_set_item_text(m[hint], "Check straight lines and cell spacing");
+		nm_set_item_text(m[hint], "Close one eye and straighten the grid");
 		nm_set_item_number(m[correction], "K1 (inner field, x100)", 0, 0, switch_vr_max_distortion);
 		m[correction].number().min_value = switch_vr_min_distortion;
 		m[correction].value = PlayerCfg.VRKitCalibration.distortion;
@@ -1975,19 +2093,16 @@ struct vr_distortion_menu final : vr_distortion_menu_items, newmenu
 
 struct vr_settings_menu_items
 {
-	enum { enabled, calibration, distortion, console, automatic, lcd, oled, count };
+	enum { enabled, alignment, distortion, stereo, console, count };
 	std::array<newmenu_item, count> m;
 
 	vr_settings_menu_items()
 	{
 		nm_set_item_checkbox(m[enabled], "VR Kit stereoscopic 3D", PlayerCfg.VRKitStereoscopic3D);
-		nm_set_item_menu(m[calibration], "Lens spacing and depth...");
+		nm_set_item_menu(m[alignment], "Lens alignment...");
 		nm_set_item_menu(m[distortion], "Lens distortion...");
+		nm_set_item_menu(m[stereo], "Stereo depth...");
 		nm_set_item_text(m[console], switch_vr_detected_panel_label());
-		const auto panel = PlayerCfg.VRKitCalibration.panel;
-		nm_set_item_radio(m[automatic], "Use detected panel", panel == switch_vr_panel_profile::automatic, 0);
-		nm_set_item_radio(m[lcd], "Force LCD profile", panel == switch_vr_panel_profile::lcd, 0);
-		nm_set_item_radio(m[oled], "Force OLED profile", panel == switch_vr_panel_profile::oled, 0);
 	}
 };
 
@@ -2005,39 +2120,24 @@ struct vr_settings_menu final : vr_settings_menu_items, newmenu
 		{
 			case event_type::newmenu_changed:
 			{
-				const auto item = static_cast<const d_change_event &>(event).citem;
-				if (item == enabled)
+				if (static_cast<const d_change_event &>(event).citem == enabled)
 					PlayerCfg.VRKitStereoscopic3D = m[enabled].value != 0;
-				else if (item >= automatic && item <= oled)
-				{
-					const auto panel = static_cast<switch_vr_panel_profile>(item - automatic);
-					if (panel != PlayerCfg.VRKitCalibration.panel)
-					{
-						PlayerCfg.VRKitCalibration.panel = panel;
-						switch_vr_log_calibration();
-					}
-				}
 				break;
 			}
 			case event_type::newmenu_selected:
 				switch (static_cast<const d_select_event &>(event).citem)
 				{
-					case calibration:
-						window_create<vr_calibration_menu>(grd_curscreen->sc_canvas);
+					case alignment:
+						window_create<vr_alignment_menu>(grd_curscreen->sc_canvas);
 						break;
 					case distortion:
 						window_create<vr_distortion_menu>(grd_curscreen->sc_canvas);
 						break;
+					case stereo:
+						window_create<vr_stereo_menu>(grd_curscreen->sc_canvas, Game_wind && Game_wind->is_visible());
+						break;
 				}
 				return window_event_result::handled;
-			case event_type::window_activated:
-			{
-				const auto panel = PlayerCfg.VRKitCalibration.panel;
-				m[automatic].value = panel == switch_vr_panel_profile::automatic;
-				m[lcd].value = panel == switch_vr_panel_profile::lcd;
-				m[oled].value = panel == switch_vr_panel_profile::oled;
-				break;
-			}
 			case event_type::window_close:
 				write_player_file();
 				break;
