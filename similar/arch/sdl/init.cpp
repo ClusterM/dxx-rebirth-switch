@@ -12,6 +12,9 @@
 #include "digi.h"
 #include "mouse.h"
 #include "joy.h"
+#ifdef __SWITCH__
+#include "switch-controller.h"
+#endif
 #include "gr.h"
 #include "dxxerror.h"
 #include "text.h"
@@ -34,7 +37,9 @@ static void arch_close(void)
 #if DXX_MAX_JOYSTICKS
 	if (!CGameArg.CtlNoJoystick)
 	{
+#ifndef __SWITCH__
 		joy_close();
+#endif
 #if SDL_MAJOR_VERSION == 2
 		gamecontroller_close();
 #endif
@@ -108,11 +113,17 @@ arch_atexit arch_init()
 #if DXX_MAX_JOYSTICKS
 	if (!CGameArg.CtlNoJoystick)
 	{
+#ifndef __SWITCH__
 		joy_init();
+#endif
 #if SDL_MAJOR_VERSION == 2
 		gamecontroller_init();
 #endif
 	}
+#endif
+
+#ifdef __SWITCH__
+	switch_init_controllers();
 #endif
 
 	if ((t = gr_init()) != 0)

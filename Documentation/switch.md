@@ -8,7 +8,7 @@
 - **Custom soundtracks.** Jukebox plays music from a folder or an M3U playlist.
 - **SD card music browser.** Browse from `sdmc:/` to select music files, folders, and playlists anywhere on the SD card.
 - **Native on-screen keyboard.** Press **+** on an active menu field to open the Nintendo Switch keyboard.
-- **Controller and USB input.** Play with handheld controls, paired Joy-Cons, a Pro Controller, or a USB keyboard and mouse. Controller buttons and axes can be remapped per pilot.
+- **Controller and USB input.** Play with handheld controls, paired Joy-Con controllers, a Pro Controller, or a USB keyboard and mouse. Controller buttons and axes can be remapped per pilot.
 - **Controller-friendly menus.** Save and load, change settings, record and play back demos, and control Jukebox from the controller. Descent II also exposes Guide-Bot commands, cockpit windows, and marker placement in the in-game menu.
 - **Tilt controls.** Bind left/right and forward/back tilt to flight controls using the accelerometer in the console or controller.
 - **Weapon wheels.** Hold a wheel button and use the two sticks to select primary and secondary weapons. In handheld mode, you can also select weapons by touch.
@@ -29,6 +29,8 @@ Put add-on mission files and their accompanying HOG archives in the `missions/` 
 
 
 ## Controls
+
+The game reads one controller at a time: the handheld controls, a pair of Joy-Con controllers, or a Pro Controller. If more than one controller is connected or the active one disconnects, the system controller selection screen opens. Single-player games pause until you choose a controller. Multiplayer games keep running.
 
 ### Menus and text entry
 
@@ -69,7 +71,7 @@ To remap controls, go to **Options → Controls → Customize Joystick**. Press 
 
 The default layout uses **AX** for roll and **AY** for vertical movement. **AX** reads left/right tilt with the controller level at zero. To use forward/back tilt, hold the controller in your normal playing position and turn on **Enable 2nd accelerometer** under **Options → Controls**. Select **Reset zero position** if you change how you hold it (vertical, horizontal or any other angle).
 
-Both axes reach full input at 45° of tilt in either direction. With paired Joy-Cons, tilt the right Joy-Con. To reassign an axis, start a binding in **Customize Joystick** and tilt in the direction you want to use.
+Both axes reach full input at 45° of tilt in either direction. With paired Joy-Con controllers, tilt the right Joy-Con. To reassign an axis, start a binding in **Customize Joystick** and tilt in the direction you want to use.
 
 ### Weapon wheels
 

@@ -20,13 +20,11 @@
 #include <array>
 #ifdef __SWITCH__
 #include "window.h"
+#include "switch-controller.h"
 #if DXX_MAX_AXES_PER_JOYSTICK
 #include <algorithm>
 #include <cmath>
 #include <numbers>
-extern "C" {
-#include <switch/runtime/pad.h>
-}
 #endif
 #endif
 #include "key.h"
@@ -66,6 +64,7 @@ joybutton_text_t gcbutton_text;
 
 namespace {
 
+#ifndef __SWITCH__
 struct SDL_GameController_deleter
 {
 	static void operator()(SDL_GameController *gc)
@@ -81,6 +80,7 @@ struct d_gamecontroller
 };
 
 static std::array<d_gamecontroller, DXX_MAX_JOYSTICKS> GameControllers;
+#endif
 
 struct d_event_joystickbutton : d_event
 {
@@ -113,27 +113,11 @@ constexpr unsigned GC_NUM_VIRTUAL_BUTTONS = GC_NUM_BUTTONS + (2 * GC_NUM_AXES);
 constexpr unsigned GC_AXIS_BUTTON_START = GC_NUM_BUTTONS;
 constexpr int gc_axis_button_deadzone = 38; // About 30% of the stick's range.
 
-#ifdef __SWITCH__
-// The Switch portlib's built-in mapping orders the face buttons by position.
-// Use the physical labels and keep all other input IDs stable.
-constexpr char switch_controller_mapping[]{
-	"000038f853776974636820436f6e7400,Switch Controller,"
-	"a:b0,b:b1,x:b2,y:b3,leftstick:b4,rightstick:b5,leftshoulder:b6,rightshoulder:b7,"
-	"lefttrigger:b8,righttrigger:b9,start:b10,back:b11,dpleft:b12,dpup:b13,"
-	"dpright:b14,dpdown:b15,leftx:a0,lefty:a1,rightx:a2,righty:a3,"
-};
-
-#if DXX_MAX_BUTTONS_PER_JOYSTICK
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
 std::array<bool, GC_NUM_BUTTONS> switch_buttons{};
 const window *switch_back_window{};
 const window *switch_x_window{};
 bool switch_back_used{};
-#endif
-
-bool switch_player_one(const SDL_JoystickID instance_id)
-{
-	return num_controllers && GameControllers.front().instance_id == instance_id;
-}
 #endif
 
 static const char *gc_button_name(int button)
@@ -234,44 +218,27 @@ static window_event_result gc_send_axis_event(const unsigned axis, const int val
 #if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
 static_assert(switch_accelerometer_ay < JOY_MAX_AXES);
 
-PadState accelerometer_pad{};
 HidSixAxisSensorHandle accelerometer_handle{};
 bool accelerometer_started{};
+bool accelerometer_has_sample{};
 Uint64 accelerometer_retry_at{};
 switch_accelerometer_config accelerometer_config{};
 std::array<std::optional<int>, 2> accelerometer_last_axes{};
 constexpr float radians_to_degrees{180.f / std::numbers::pi_v<float>};
-
-static HidSixAxisSensorHandle switch_find_accelerometer()
-{
-	padUpdate(&accelerometer_pad);
-	const auto id = padIsHandheld(&accelerometer_pad) ? HidNpadIdType_Handheld : HidNpadIdType_No1;
-	if (!padIsNpadActive(&accelerometer_pad, id))
-		return {};
-	const auto style = id == HidNpadIdType_Handheld ? HidNpadStyleTag_NpadHandheld :
-		static_cast<HidNpadStyleTag>(hidGetNpadStyleSet(id) & HidNpadStyleSet_NpadStandard);
-	if (!style)
-		return {};
-	const bool paired = style == HidNpadStyleTag_NpadJoyDual;
-	std::array<HidSixAxisSensorHandle, 2> handles{};
-	if (R_FAILED(hidGetSixAxisSensorHandles(handles.data(), paired ? 2 : 1, id, style)))
-		return {};
-	const bool use_right = paired && (padGetAttributes(&accelerometer_pad) & HidNpadAttribute_IsRightConnected);
-	return handles[use_right];
-}
 
 static void switch_stop_accelerometer()
 {
 	if (accelerometer_started)
 		hidStopSixAxisSensor(accelerometer_handle);
 	accelerometer_started = false;
+	accelerometer_has_sample = false;
 	accelerometer_handle = {};
 	accelerometer_retry_at = 0;
 }
 
 static std::optional<HidVector> switch_read_acceleration()
 {
-	const auto handle = num_controllers ? switch_find_accelerometer() : HidSixAxisSensorHandle{};
+	const auto handle = num_controllers ? switch_controller_sensor() : HidSixAxisSensorHandle{};
 	if (handle.type_value != accelerometer_handle.type_value)
 	{
 		switch_stop_accelerometer();
@@ -284,16 +251,25 @@ static std::optional<HidVector> switch_read_acceleration()
 		const auto now = SDL_GetTicks64();
 		if (now < accelerometer_retry_at)
 			return {};
-		if (R_FAILED(hidStartSixAxisSensor(handle)))
+		const auto rc = hidStartSixAxisSensor(handle);
+		if (R_FAILED(rc))
 		{
+			if (!accelerometer_retry_at)
+				con_printf(CON_NORMAL, "Switch motion: start failed for handle %#x (%#x)", handle.type_value, rc);
 			accelerometer_retry_at = now + 1000;
 			return {};
 		}
 		accelerometer_started = true;
+		con_printf(CON_NORMAL, "Switch motion: started handle %#x", handle.type_value);
 	}
 	HidSixAxisSensorState state{};
-	if (!hidGetSixAxisSensorStates(handle, &state, 1) || !(state.attributes & HidSixAxisSensorAttribute_IsConnected))
+	// The controller manager already validated this Npad. Some reports expose
+	// acceleration before the six-axis stream sets its own connection flag.
+	if (!hidGetSixAxisSensorStates(handle, &state, 1))
 		return {};
+	if (!std::exchange(accelerometer_has_sample, true))
+		con_printf(CON_NORMAL, "Switch motion: first sample (%+.3f, %+.3f, %+.3f), attributes %#x",
+			state.acceleration.x, state.acceleration.y, state.acceleration.z, state.attributes);
 	return state.acceleration;
 }
 
@@ -323,6 +299,7 @@ static int switch_ay_value(const HidVector &sample)
 }
 #endif
 
+#ifndef __SWITCH__
 static void gc_load_controller_db()
 {
 	// Try to load gamecontrollerdb.txt from PhysFS search path
@@ -374,11 +351,6 @@ static void gc_load_controller_db()
 
 static void gc_open_controller(int device_index)
 {
-#ifdef __SWITCH__
-	// The portlib exposes eight fixed slots. Slot zero combines handheld and Player 1.
-	if (device_index != 0)
-		return;
-#endif
 	// Check if already open (SDL2 may fire ADDED for already-connected devices)
 	const auto instance_id = SDL_JoystickGetDeviceInstanceID(device_index);
 	for (int i = 0; i < num_controllers; i++)
@@ -426,6 +398,8 @@ static void gc_close_controller(SDL_JoystickID instance_id)
 	}
 }
 
+#endif
+
 } // end anonymous namespace
 
 #if DXX_MAX_AXES_PER_JOYSTICK
@@ -452,27 +426,17 @@ constexpr gamecontroller_axis_text_array gamecontroller_axis_text{
 
 void gamecontroller_init()
 {
+#ifndef __SWITCH__
 	if (SDL_Init(SDL_INIT_GAMECONTROLLER) < 0) {
 		con_printf(CON_NORMAL, "gamecontroller: initialization failed: %s.", SDL_GetError());
 		return;
 	}
-
+	gc_load_controller_db();
+	SDL_GameControllerEventState(SDL_ENABLE);
+#endif
+	num_controllers = 0;
 	gc_axis_values = {};
 	gcbutton_text.clear();
-	num_controllers = 0;
-#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
-	padInitializeDefault(&accelerometer_pad);
-#endif
-
-	// Load external controller database
-	gc_load_controller_db();
-#ifdef __SWITCH__
-	if (SDL_GameControllerAddMapping(switch_controller_mapping) < 0)
-		con_printf(CON_NORMAL, "gamecontroller: could not set Switch button labels: %s", SDL_GetError());
-#endif
-
-	// Enable controller events
-	SDL_GameControllerEventState(SDL_ENABLE);
 
 	// Set up fixed button/axis text and key mappings
 	gcbutton_text.resize(GC_NUM_VIRTUAL_BUTTONS);
@@ -502,6 +466,7 @@ void gamecontroller_init()
 		snprintf(text_neg.data(), text_neg.size(), "-%s", name.data());
 	}
 
+#ifndef __SWITCH__
 	const auto n_js = SDL_NumJoysticks();
 	con_printf(CON_NORMAL, "gamecontroller: %d joystick(s) detected", n_js);
 	for (int i = 0; i < n_js; i++)
@@ -509,6 +474,7 @@ void gamecontroller_init()
 		if (SDL_IsGameController(i))
 			gc_open_controller(i);
 	}
+#endif
 }
 
 void gamecontroller_close()
@@ -516,23 +482,26 @@ void gamecontroller_close()
 #if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
 	switch_stop_accelerometer();
 #endif
+#ifndef __SWITCH__
 	for (auto &gc : GameControllers)
 		gc.handle.reset();
+#endif
 	num_controllers = 0;
 	gcbutton_text.clear();
 }
 
 void gamecontroller_flush()
 {
+#ifdef __SWITCH__
+	switch_flush_controller();
+#endif
 #if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
 	accelerometer_last_axes = {};
 #endif
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
 	switch_back_window = nullptr;
 	switch_x_window = nullptr;
-	if (num_controllers)
-		for (unsigned i = 0; i != switch_buttons.size(); ++i)
-			switch_buttons[i] = SDL_GameControllerGetButton(GameControllers.front().handle.get(), static_cast<SDL_GameControllerButton>(i));
+	switch_buttons = {};
 #endif
 	if (!num_controllers)
 		return;
@@ -547,8 +516,6 @@ window_event_result gc_button_handler(const SDL_ControllerButtonEvent *const cbe
 	if (button >= GC_NUM_BUTTONS)
 		return window_event_result::ignored;
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
-	if (!switch_player_one(cbe->which))
-		return window_event_result::ignored;
 	const bool down = cbe->type == SDL_CONTROLLERBUTTONDOWN;
 	if (std::exchange(switch_buttons[button], down) == down)
 		return window_event_result::handled;
@@ -588,10 +555,6 @@ static window_event_result gc_send_axis_button_event(unsigned button, event_type
 
 window_event_result gc_axisbutton_handler(const SDL_ControllerAxisEvent *const cae)
 {
-#ifdef __SWITCH__
-	if (!switch_player_one(cae->which))
-		return window_event_result::ignored;
-#endif
 	const auto axis = cae->axis;
 	if (axis >= GC_NUM_AXES)
 		return window_event_result::ignored;
@@ -625,10 +588,6 @@ window_event_result gc_axisbutton_handler(const SDL_ControllerAxisEvent *const c
 
 window_event_result gc_axis_handler(const SDL_ControllerAxisEvent *const cae)
 {
-#ifdef __SWITCH__
-	if (!switch_player_one(cae->which))
-		return window_event_result::ignored;
-#endif
 	const auto axis = cae->axis;
 	if (axis >= GC_NUM_AXES)
 		return window_event_result::ignored;
@@ -695,6 +654,7 @@ window_event_result switch_poll_accelerometer()
 }
 #endif
 
+#ifndef __SWITCH__
 window_event_result gc_device_added(const SDL_ControllerDeviceEvent *const cde)
 {
 	con_printf(CON_NORMAL, "gamecontroller: device added (index %d)", cde->which);
@@ -705,20 +665,10 @@ window_event_result gc_device_added(const SDL_ControllerDeviceEvent *const cde)
 window_event_result gc_device_removed(const SDL_ControllerDeviceEvent *const cde)
 {
 	con_printf(CON_NORMAL, "gamecontroller: device removed (instance %d)", cde->which);
-#ifdef __SWITCH__
-	const auto player_controller_removed = switch_player_one(cde->which);
-#endif
 	gc_close_controller(cde->which);
-#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
-	switch_buttons = {};
-	gamecontroller_flush();
-#endif
-#ifdef __SWITCH__
-	if (player_controller_removed)
-		return std::max(event_send(d_event{event_type::controller_disconnected}), window_event_result::handled);
-#endif
 	return window_event_result::handled;
 }
+#endif
 
 #if DXX_MAX_BUTTONS_PER_JOYSTICK
 #ifdef __SWITCH__
