@@ -320,6 +320,7 @@ struct newmenu_layout
 		static adjusted_citem create(std::ranges::subrange<newmenu_item *> items, int citem);
 	};
 	int             x,y,w,h;
+	int border_y;
 	short			swidth, sheight;
 	// with these we check if resolution or fonts have changed so menu structure can be recreated
 	font_x_scale_proportion fntscalex;
@@ -336,10 +337,11 @@ struct newmenu_layout
 	const uint8_t is_scroll_box;   // Is this a scrolling box? Set to false at init
 	const uint8_t max_displayable;
 	const draw_box_flag draw_box;
+	const unsigned preferred_preview_height;
 	uint8_t mouse_state;
 	const std::ranges::subrange<newmenu_item *> items;
 	int scroll_offset{0};
-	newmenu_layout(const menu_title title, const menu_subtitle subtitle, const menu_filename filename, grs_canvas &parent_canvas, const tiny_mode_flag tiny_mode, const tab_processing_flag tabs_flag, const adjusted_citem citem_init, const draw_box_flag draw_box) :
+	newmenu_layout(const menu_title title, const menu_subtitle subtitle, const menu_filename filename, grs_canvas &parent_canvas, const tiny_mode_flag tiny_mode, const tab_processing_flag tabs_flag, const adjusted_citem citem_init, const draw_box_flag draw_box, const unsigned preferred_preview_height) :
 		citem(citem_init.citem),
 		title(title), subtitle(subtitle), filename(filename),
 		parent_canvas(parent_canvas),
@@ -349,6 +351,7 @@ struct newmenu_layout
 		is_scroll_box(max_on_menu < citem_init.items.size()),
 		max_displayable(std::min<uint8_t>(max_on_menu, citem_init.items.size())),
 		draw_box(draw_box),
+		preferred_preview_height(preferred_preview_height),
 		items(citem_init.items)
 	{
 		create_structure();
@@ -365,8 +368,8 @@ struct newmenu_layout
 struct newmenu : newmenu_layout, window, mixin_trackable_window
 {
 	using subfunction_type = int(*)(newmenu *menu, const d_event &event, void *userdata);
-	newmenu(const menu_title title, const menu_subtitle subtitle, const menu_filename filename, const tiny_mode_flag tiny_mode, const tab_processing_flag tabs_flag, const adjusted_citem citem_init, grs_canvas &src, const draw_box_flag draw_box = draw_box_flag::menu_background) :
-		newmenu_layout(title, subtitle, filename, src, tiny_mode, tabs_flag, citem_init, draw_box), window(src, x, y, w, h)
+	newmenu(const menu_title title, const menu_subtitle subtitle, const menu_filename filename, const tiny_mode_flag tiny_mode, const tab_processing_flag tabs_flag, const adjusted_citem citem_init, grs_canvas &src, const draw_box_flag draw_box = draw_box_flag::menu_background, const unsigned preferred_preview_height = 0) :
+		newmenu_layout(title, subtitle, filename, src, tiny_mode, tabs_flag, citem_init, draw_box, preferred_preview_height), window(src, x, y, w, h)
 	{
 	}
 	std::shared_ptr<int> rval;			// Pointer to return value (for polling newmenus)
