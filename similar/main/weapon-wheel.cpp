@@ -31,6 +31,7 @@ namespace {
 
 using point = std::array<float, 2>;
 using color = std::array<uint8_t, 3>;
+using label_text = std::array<char, 16>;
 
 struct wheel_style
 {
@@ -207,19 +208,17 @@ static void draw_icon_bitmap(grs_canvas &canvas, grs_bitmap &bitmap, const weapo
 }
 
 static void draw_icon(grs_canvas &canvas, const circle &wheel, const unsigned sector,
-	const weapon_id_type weapon, const std::optional<unsigned> ammo)
+	const weapon_id_type weapon, const char *const label)
 {
 	auto &bitmap = weapon_hud_bitmap(weapon);
 	if (!bitmap.bm_w || !bitmap.bm_h)
 		return;
 
 	auto &font = *GAME_FONT;
-	char label[16]{};
-	if (ammo)
-		snprintf(label, sizeof(label), "%03u", *ammo);
+	const bool has_label = *label;
 	const auto [label_width, font_height] = gr_get_string_size(font, label);
 	const float gap = wheel.radius * style.ammo_gap;
-	const float label_height = ammo ? font_height + gap : 0.f;
+	const float label_height = has_label ? font_height + gap : 0.f;
 	const float distance = wheel.radius * style.content_position;
 	const auto center = wheel.offset(direction_at(sector * sector_angle), distance);
 	// Distance from the content center to the nearest edge of the sector.
@@ -235,7 +234,7 @@ static void draw_icon(grs_canvas &canvas, const circle &wheel, const unsigned se
 	const float half_height = .5f * diameter * bitmap.bm_h / std::hypot(float(bitmap.bm_w), float(bitmap.bm_h));
 	// Keep both bottom corners of the ammo label inside the same circle.
 	const float label_bottom = .5f * std::sqrt(std::max(0.f, diameter * diameter - float(label_width) * label_width));
-	const float bottom = ammo ? std::clamp(label_bottom, .5f * font_height, half_height + label_height) : half_height;
+	const float bottom = has_label ? std::clamp(label_bottom, .5f * font_height, half_height + label_height) : half_height;
 	const auto scale = (half_height + bottom - label_height) / bitmap.bm_h;
 	const float group_y = center[1] + (bottom - half_height) * .5f;
 #endif
@@ -246,20 +245,39 @@ static void draw_icon(grs_canvas &canvas, const circle &wheel, const unsigned se
 	const auto x = static_cast<int>(std::lround(center[0] - w * .5f));
 	const auto y = static_cast<int>(std::lround(group_y - (h + label_height) * .5f));
 	draw_icon_bitmap(canvas, bitmap, weapon, x, y, w, h);
-	if (ammo)
+	if (has_label)
 	{
 		gr_set_fontcolor(canvas, BM_XRGB(20, 0, 0), TRANSPARENCY_COLOR);
 		gr_string(canvas, font, std::lround(center[0] - label_width * .5f), y + h + std::lround(gap), label);
 	}
 }
 
-static std::optional<unsigned> primary_ammo(const player_info &player, const primary weapon)
+static label_text ammo_label(const unsigned ammo)
 {
+	label_text label{};
+	snprintf(label.data(), label.size(), "%03u", ammo);
+	return label;
+}
+
+static label_text primary_label(const player_info &player, const primary weapon)
+{
+#if DXX_BUILD_DESCENT == 2
+	if (weapon == primary::laser || weapon == primary::super_laser)
+#else
+	if (weapon == primary::laser)
+#endif
+	{
+		label_text label{};
+		snprintf(label.data(), label.size(), "%c%u",
+			+(player.powerup_flags & player_flag::quad_lasers) ? 'Q' : 'L',
+			static_cast<unsigned>(player.laser_level) + 1);
+		return label;
+	}
 	if (weapon_index_uses_vulcan_ammo(weapon))
-		return vulcan_ammo_scale(player.vulcan_ammo);
+		return ammo_label(vulcan_ammo_scale(player.vulcan_ammo));
 #if DXX_BUILD_DESCENT == 2
 	if (weapon == primary::omega)
-		return player.Omega_charge * 100 / MAX_OMEGA_CHARGE;
+		return ammo_label(player.Omega_charge * 100 / MAX_OMEGA_CHARGE);
 #endif
 	return {};
 }
@@ -402,7 +420,7 @@ void weapon_wheel::draw(grs_canvas &canvas, const player_info &player) const
 			{
 				const auto weapon = primary_sectors[sector];
 				if (weapon_wheel_has_primary(player, weapon))
-					draw_icon(canvas, wheel, sector, Primary_weapon_to_weapon_info[weapon], primary_ammo(player, weapon));
+					draw_icon(canvas, wheel, sector, Primary_weapon_to_weapon_info[weapon], primary_label(player, weapon).data());
 			}
 			else
 			{
@@ -413,7 +431,7 @@ void weapon_wheel::draw(grs_canvas &canvas, const player_info &player) const
 #endif
 				const auto ammo = player.secondary_ammo[weapon];
 				if (ammo)
-					draw_icon(canvas, wheel, sector, Secondary_weapon_to_weapon_info[weapon], ammo);
+					draw_icon(canvas, wheel, sector, Secondary_weapon_to_weapon_info[weapon], ammo_label(ammo).data());
 			}
 		}
 	}
