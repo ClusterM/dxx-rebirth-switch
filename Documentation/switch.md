@@ -1,6 +1,6 @@
 # DXX-Rebirth for Nintendo Switch
 
-The two Homebrew Menu applications are independent. D1X runs Descent and D2X runs Descent II. The port supports single-player with handheld controls, paired Joy-Con, a Pro Controller, or a USB keyboard and mouse. Use application mode in Homebrew Menu for the full application memory budget.
+The two Homebrew Menu applications are independent. D1X runs Descent and D2X runs Descent II. The port supports single-player and UDP multiplayer with handheld controls, paired Joy-Con, a Pro Controller, or a USB keyboard and mouse. Use application mode in Homebrew Menu for the full application memory budget.
 
 ## Build and install
 
@@ -42,6 +42,16 @@ Copy that combined tree to your **own** card. Either `--d1` or `--d2` may be omi
 - The default left stick controls thrust and sideways movement. The right stick turns and pitches. **AX** controls roll. **AY** controls vertical movement once the second accelerometer is enabled, and **L/ZL** also move up and down. **ZR/R** fire the primary and secondary weapons, **+** opens the map, and **−** opens the game menu. D-pad left and right cycle primary and secondary weapons. In Descent II, **A** activates the afterburner, and D-pad up and down toggle the headlight and transfer energy to shields. Reset the joystick bindings to apply these defaults to an existing pilot.
 - **X** opens the delete prompt for the selected pilot or demo. Hold **−** and press **X** to open the high-score reset prompt. In the weapon priority lists, hold **X** while pressing D-pad up or down to move one row, and left or right to move to the first or last row. The existing USB shortcuts also cover demo format conversion and Descent II marker deletion.
 - During demo playback, the D-pad and left stick act as arrow keys. Up resumes playback, down pauses, and left or right steps one frame. Hold **L** with left or right to rewind or fast-forward. Hold **R** with left or right to jump to the beginning or end. **−** exits playback.
+
+## Multiplayer
+
+Switch and PC players can use the same UDP session. Launch the same game (D1X or D2X) on each device with matching Rebirth versions and game data. Install the same mission files on each device when playing an add-on mission.
+
+1. On the host, choose **Multiplayer → Host Game**, select a mission and mode, then choose **Start Game** to open the lobby.
+2. On each guest, choose **Multiplayer → Find LAN Games**, select the session, then choose **Join Game**. On Switch, **Y** rescans and D-pad left or right changes pages.
+3. In the Switch host's lobby, use **A** to toggle player selection, then select **Start Game**. On a PC host, press **Enter** to begin.
+
+If discovery fails, choose **Join Game Manually** and enter the host's IPv4 address. Press **+** on Switch to edit the address or port, then **A** to connect. Keep **Game Port** at **42424** unless the host changed it in **Advanced Options**. Outside your local network, use the host's public IPv4 address and forward the host's UDP game port on its router.
 
 ## Playing ripped CD audio
 
