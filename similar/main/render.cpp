@@ -39,6 +39,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "bm.h"
 #include "texmap.h"
 #include "render.h"
+#include "switch-vr.h"
 #include "game.h"
 #include "object.h"
 #include "textures.h"
@@ -1269,7 +1270,11 @@ void render_frame(grs_canvas &canvas, fix eye_offset, window_rendered_data &wind
 		return;
 	}
 
-	if ( Newdemo_state == ND_STATE_RECORDING && eye_offset >= 0 )	{
+	if (Newdemo_state == ND_STATE_RECORDING && eye_offset >= 0
+#if defined(__SWITCH__) && DXX_USE_OGL
+		&& switch_vr_eye() >= 0
+#endif
+	) {
      
       if (RenderingType==0)
    		newdemo_record_start_frame(FrameTime );
@@ -1294,8 +1299,16 @@ void render_frame(grs_canvas &canvas, fix eye_offset, window_rendered_data &wind
 //	if (Viewer->type == object_type::OBJ_PLAYER && (PlayerCfg.CockpitMode[1]!=CM_REAR_VIEW))
 //		vm_vec_scale_add2(&Viewer_eye,&Viewer->orient.fvec,(Viewer->size*3)/4);
 
+	const auto view_orientation = (Rear_view && Viewer == ConsoleObject)
+		? vm_matrix_x_matrix(Viewer->orient, vm_angles_2_matrix(vms_angvec{0, 0, INT16_MAX}))
+		: Viewer->orient;
 	if (eye_offset)	{
-		vm_vec_scale_add2(Viewer_eye,Viewer->orient.rvec,eye_offset);
+		const auto &right =
+#if defined(__SWITCH__) && DXX_USE_OGL
+			switch_vr_world_view() ? view_orientation.rvec :
+#endif
+			Viewer->orient.rvec;
+		vm_vec_scale_add2(Viewer_eye, right, eye_offset);
 	}
 
 #if DXX_USE_EDITOR
@@ -1309,10 +1322,7 @@ void render_frame(grs_canvas &canvas, fix eye_offset, window_rendered_data &wind
 	if (start_seg_num==segment_none)
 		start_seg_num = viewer_segp;
 
-	g3_set_view_matrix(Viewer_eye,
-		(Rear_view && Viewer == ConsoleObject)
-		? vm_matrix_x_matrix(Viewer->orient, vm_angles_2_matrix(vms_angvec{0, 0, INT16_MAX}))
-		: Viewer->orient, /* Render_zoom = */ {
+	g3_set_view_matrix(Viewer_eye, view_orientation, /* Render_zoom = */ {
 		+(Game_mode & GM_MULTI) && !(Game_mode & GM_MULTI_COOP)
 			/* In competitive multiplayer, ignore command line adjustment, for fairness.
 			 * In all other game modes, allow the adjustment.
@@ -1582,7 +1592,11 @@ void render_mine(grs_canvas &canvas, const vms_vector &Viewer_eye, const vcsegid
 	//if (!(_search_mode))
 		build_object_lists(Objects, vcsegptr, Viewer_eye, rstate);
 
-	if (eye_offset<=0) // Do for left eye or zero.
+	if (eye_offset <= 0 // Do for the left eye or a mono view.
+#if defined(__SWITCH__) && DXX_USE_OGL
+		&& switch_vr_eye() <= 0
+#endif
+	)
 		set_dynamic_light(LevelSharedRobotInfoState.Robot_info, rstate);
 
 	if (reversed_render_range.empty())

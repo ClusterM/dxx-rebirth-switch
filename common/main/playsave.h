@@ -50,6 +50,7 @@ enum class cockpit_3d_view : uint8_t
 #endif
 
 #include "gameplayopt.h"
+#include "switch-vr.h"
 #include <cstdint>
 
 #define N_SAVE_SLOTS    10
@@ -197,6 +198,8 @@ struct player_config : prohibit_void_ptr<>
 	std::array<uint8_t, 2> WeaponWheelButtons{default_weapon_wheel_buttons};
 	bool PauseInWeaponWheel{};
 	bool HDRumble{true};
+	bool VRKitStereoscopic3D{};
+	switch_vr_calibration VRKitCalibration;
 #endif
 	ubyte MouseFlightSim;
 	enumerated_array<int, 6, player_config_mouse_index> MouseSens;

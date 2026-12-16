@@ -41,6 +41,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "gamefont.h"
 #include "gameseg.h"
 #include "switch.h"
+#include "switch-vr.h"
 #include "game.h"
 #include "newmenu.h"
 #include "fuelcen.h"
@@ -1365,6 +1366,9 @@ int state_save_all_sub(const char *filename, const char *desc)
 
 	auto cnv = gr_create_canvas( THUMBNAIL_W, THUMBNAIL_H );
 	{
+#if defined(__SWITCH__) && DXX_USE_OGL
+		const scoped_switch_vr_view thumbnail_view{switch_vr_view::mono};
+#endif
 		{
 			window_rendered_data window;
 			render_frame(*cnv, 0, window);

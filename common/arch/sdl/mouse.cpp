@@ -21,6 +21,7 @@
 #include "dxxerror.h"
 #include "args.h"
 #include "gr.h"
+#include "switch-vr.h"
 
 #include "d_underlying_value.h"
 
@@ -201,18 +202,23 @@ void mouse_flush()	// clears all mice events...
 std::tuple<int, int, int> mouse_get_pos()
 {
 	//event_poll();		// Have to assume this is called in event_process, because event_poll can cause a window to close (depending on what the user does)
-	return {
-		Mouse.x,
-		Mouse.y,
-		Mouse.z,
-	};
+#if defined(__SWITCH__) && DXX_USE_OGL
+	if (switch_vr_active())
+	{
+		const auto [x, y] = switch_vr_ui_position(static_cast<float>(Mouse.x) / SWIDTH,
+			static_cast<float>(Mouse.y) / SHEIGHT);
+		return {static_cast<int>(x * SWIDTH), static_cast<int>(y * SHEIGHT), Mouse.z};
+	}
+#endif
+	return {Mouse.x, Mouse.y, Mouse.z};
 }
 
 window_event_result mouse_in_window(window *wind)
 {
 	auto &canv = wind->w_canv;
-	return	(static_cast<unsigned>(Mouse.x) - canv.cv_bitmap.bm_x <= canv.cv_bitmap.bm_w) &&
-			(static_cast<unsigned>(Mouse.y) - canv.cv_bitmap.bm_y <= canv.cv_bitmap.bm_h) ? window_event_result::handled : window_event_result::ignored;
+	const auto [x, y, z] = mouse_get_pos();
+	return	(static_cast<unsigned>(x) - canv.cv_bitmap.bm_x <= canv.cv_bitmap.bm_w) &&
+			(static_cast<unsigned>(y) - canv.cv_bitmap.bm_y <= canv.cv_bitmap.bm_h) ? window_event_result::handled : window_event_result::ignored;
 }
 
 #if 0

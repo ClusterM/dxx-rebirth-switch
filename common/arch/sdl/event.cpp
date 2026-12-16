@@ -28,6 +28,7 @@
 #include "config.h"
 #include "inferno.h"
 #include "switch-display.h"
+#include "switch-vr.h"
 
 #include "joy.h"
 #include "args.h"
@@ -220,7 +221,13 @@ void event_poll_state::process_event_batch(const std::ranges::subrange<const SDL
 					continue;
 				const auto type = event.type == SDL_FINGERDOWN ? event_type::touch_down
 					: event.type == SDL_FINGERUP ? event_type::touch_up : event_type::touch_moved;
-				result = event_send(d_touch_event{type, event.tfinger.fingerId, event.tfinger.x, event.tfinger.y});
+				const auto [x, y] =
+#if DXX_USE_OGL
+					switch_vr_ui_position(event.tfinger.x, event.tfinger.y);
+#else
+					std::pair{event.tfinger.x, event.tfinger.y};
+#endif
+				result = event_send(d_touch_event{type, event.tfinger.fingerId, x, y});
 				break;
 			}
 			case SDL_APP_WILLENTERBACKGROUND:
@@ -357,6 +364,9 @@ window_event_result event_process(void)
 	if ((highest_result == window_event_result::deleted) || (window_get_front() != wind))
 		return highest_result;
 
+#if defined(__SWITCH__) && DXX_USE_OGL
+	switch_vr_begin_frame();
+#endif
 	const d_event event{event_type::window_draw};	// then draw all visible windows
 	for (wind = window_get_first(); wind != nullptr;)
 	{

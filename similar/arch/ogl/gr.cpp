@@ -777,6 +777,9 @@ int gr_set_mode(screen_mode mode)
 	ogl_init_state();
 	gamefont_choose_game_font(w,h);
 	gr_remap_color_fonts();
+#ifdef __SWITCH__
+	switch_vr_begin_frame();
+#endif
 
 #if DXX_USE_STEREOSCOPIC_RENDER
 	gr_set_stereo_mode_sync();
@@ -959,6 +962,9 @@ void gr_close()
 
 	if (gl_initialized)
 	{
+#ifdef __SWITCH__
+		switch_vr_close();
+#endif
 		ogl_smash_texture_list_internal();
 		sync_helper.deinit();
 	}
@@ -1020,7 +1026,7 @@ void ogl_upixelc(const grs_bitmap &cv_bitmap, unsigned x, unsigned y, const colo
 	glEnableClientState(GL_COLOR_ARRAY);
 	glVertexPointer(2, GL_FLOAT, 0, vertices.data());
 	glColorPointer(4, GL_FLOAT, 0, color_array);
-	glDrawArrays(GL_POINTS, 0, 1);
+	ogl_draw_arrays(GL_POINTS, 0, 1);
 	glDisableClientState(GL_VERTEX_ARRAY);
 	glDisableClientState(GL_COLOR_ARRAY);
 }
@@ -1079,7 +1085,7 @@ void ogl_urect(grs_canvas &canvas, const int left, const int top, const int righ
 	vertices[7] = yo;
 	glVertexPointer(2, GL_FLOAT, 0, vertices.data());
 	glColorPointer(4, GL_FLOAT, 0, color_array.data());
-	glDrawArrays(GL_TRIANGLE_FAN, 0, 4);//replaced GL_QUADS
+	ogl_draw_arrays(GL_TRIANGLE_FAN, 0, 4);//replaced GL_QUADS
 	glDisableClientState(GL_VERTEX_ARRAY);
 	glDisableClientState(GL_COLOR_ARRAY);
 }
@@ -1120,7 +1126,7 @@ void ogl_ulinec(grs_canvas &canvas, const int left, const int top, const int rig
 
 	glVertexPointer(2, GL_FLOAT, 0, vertices.data());
 	glColorPointer(4, GL_FLOAT, 0, color_array);
-	glDrawArrays(GL_LINES, 0, 2);
+	ogl_draw_arrays(GL_LINES, 0, 2);
 	glDisableClientState(GL_VERTEX_ARRAY);
 	glDisableClientState(GL_COLOR_ARRAY);
 }
@@ -1171,7 +1177,7 @@ void ogl_do_palfx(void)
 	}};
 	glVertexPointer(2, GL_FLOAT, 0, vertices.data());
 	glColorPointer(4, GL_FLOAT, 0, color_array);
-	glDrawArrays(GL_TRIANGLE_FAN, 0, 4);//replaced GL_QUADS
+	ogl_draw_arrays(GL_TRIANGLE_FAN, 0, 4);//replaced GL_QUADS
 	glDisableClientState(GL_VERTEX_ARRAY);
 	glDisableClientState(GL_COLOR_ARRAY);
 	glEnable(GL_BLEND);

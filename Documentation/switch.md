@@ -12,6 +12,7 @@
 - **Controller-friendly menus.** Save and load, change settings, record and play back demos, and control Jukebox from the controller. Descent II also exposes Guide-Bot commands, cockpit windows, and marker placement in the in-game menu.
 - **Tilt controls.** Bind left/right and forward/back tilt to flight controls using the accelerometer in the console or controller.
 - **HD Rumble.** The controller vibrates when you take damage, when your ship explodes, during the escape-tunnel explosions at the end of a level, and while a homing missile has a lock on you.
+- **VR Kit stereoscopic 3D.** Play both games through Nintendo Labo VR Kit lenses in handheld mode.
 - **Weapon wheels.** Hold a wheel button and use the two sticks to select primary and secondary weapons. In handheld mode, you can also select weapons by touch.
 - **Cross-platform multiplayer.** Host or join UDP games with other Switch consoles and compatible DXX-Rebirth builds on other platforms.
 - **Add-on missions.** Load custom missions from the SD card alongside the original campaigns.
@@ -73,6 +74,20 @@ To remap controls, go to **Options → Controls → Customize Joystick**. Press 
 The default layout uses **AX** for roll and **AY** for vertical movement. **AX** reads left/right tilt with the controller level at zero. To use forward/back tilt, hold the controller in your normal playing position and turn on **Enable 2nd (AY) accelerometer** under **Options → Controls**, in **Nintendo Switch Features**. Select **Reset AY zero position** if you change how you hold it (vertical, horizontal or any other angle).
 
 Both axes reach full input at 45° of tilt in either direction. With paired Joy-Con controllers, tilt the right Joy-Con. To reassign an axis, start a binding in **Customize Joystick** and tilt in the direction you want to use.
+
+### Nintendo Labo VR Kit
+
+Open **VR Settings**, the last entry under **Options**, and turn on **VR Kit stereoscopic 3D**. The option is off by default and is saved with the pilot. In handheld mode the game shows a view for each eye and corrects the image for the lenses. Flight uses the full-screen HUD, and you can read the map and operate the game menus through the goggles. Use your usual flight controls.
+
+The game switches to a regular picture in the dock and resumes stereoscopic 3D when you undock with the option still on. The system keyboard and controller selection use the console's standard display.
+
+**Use detected panel** selects the OLED or LCD profile based on the console's hardware type. If detection is unavailable, it uses the LCD profile. Both manual profiles are available in **VR Settings**, and an existing manual OLED preset is retained.
+
+Under **Lens spacing and depth…**, set **Stereo depth (%)** to zero. Start from the measured distance between the lens centers. **OLED preset (65 mm)** provides a starting point of 537 pixels. Adjust **Lens spacing (px at 720p)** until the white crosses fuse comfortably. Spacing moves both eye images on the screen, which also changes the apparent distance of the HUD and reticle. Spacing can be set from 400 to 800 pixels. Press **+** on a number to enter an exact value. Then increase stereo depth and compare the green near marker with the amber far marker. **Reset to LCD defaults** restores 580 pixels and 25% depth.
+
+Under **Lens distortion…**, start with **K1** at 30 and **K2** at zero. With the goggles on, use Left and Right to adjust **K1** for the inner grid and **K2** to refine the outer lines and cell spacing. Recheck the inner lines after changing **K2**. The numbers are the radial coefficients multiplied by 100. **Set correction to zero** resets both for a straight grid on the bare screen.
+
+If the grid looks right and the scene still feels too large, reduce **World scale (%)** under **Lens spacing and depth…**. It starts at 100% and ranges from 25% to 150%. Lower values widen the field of view during flight. Both previews work in handheld mode even with the gameplay VR checkbox off. The on-screen keyboard prompt appears in regular display mode. Leaving a calibration screen saves the values with the pilot. Changes appear in `gamelog.txt` and in the terminal when the game is launched with `nxlink -s`.
 
 ### HD Rumble
 

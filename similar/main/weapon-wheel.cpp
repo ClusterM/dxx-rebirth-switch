@@ -129,7 +129,7 @@ static void draw_polygon(const grs_canvas &canvas, const std::span<point> vertic
 	glColor4ub(rgb[0], rgb[1], rgb[2], 255);
 	glEnableClientState(GL_VERTEX_ARRAY);
 	glVertexPointer(2, GL_FLOAT, 0, vertices.data());
-	glDrawArrays(GL_TRIANGLE_FAN, 0, vertices.size());
+	ogl_draw_arrays(GL_TRIANGLE_FAN, 0, vertices.size());
 	glDisableClientState(GL_VERTEX_ARRAY);
 }
 

@@ -54,6 +54,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "timer.h"
 #include "args.h"
 #include "switch-keyboard.h"
+#include "switch-vr.h"
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
 #include <algorithm>
 #include <charconv>
@@ -123,6 +124,10 @@ void switch_draw_keyboard_hint(const window *const owner)
 {
 	if (!num_controllers || window_get_front() != owner)
 		return;
+#if DXX_USE_OGL
+	if (switch_vr_active())
+		return;
+#endif
 	constexpr char text[] = "Press + to open on-screen keyboard";
 	auto &canvas = grd_curscreen->sc_canvas;
 	const auto screen_width = canvas.cv_bitmap.bm_w;

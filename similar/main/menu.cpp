@@ -55,6 +55,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "newmenu.h"
 #include "scores.h"
 #include "playsave.h"
+#include "switch-vr.h"
 #include "gauges.h"
 #include "kconfig.h"
 #include "credits.h"
@@ -1124,14 +1125,23 @@ window_event_result do_new_game_menu(const d_select_event &select_event)
 static void hud_config();
 static void graphics_config();
 static void gameplay_config();
+#if defined(__SWITCH__) && DXX_USE_OGL
+static void vr_settings();
+#endif
 }
 }
 
+#if defined(__SWITCH__) && DXX_USE_OGL
+#define DXX_OPTIONS_VR(VERB) DXX_MENUITEM(VERB, MENU, "VR Settings", vr)
+#else
+#define DXX_OPTIONS_VR(VERB)
+#endif
 #define DXX_OPTIONS_MENU(VERB)	\
 	DXX_MENUITEM(VERB, MENU, "Sound & music...", sfx)	\
 	DXX_MENUITEM(VERB, MENU, TXT_CONTROLS_, controls)	\
 	DXX_MENUITEM(VERB, MENU, "Graphics...", graphics)	\
 	DXX_MENUITEM(VERB, MENU, "Gameplay...", misc)	\
+	DXX_OPTIONS_VR(VERB)
 
 namespace {
 
@@ -1180,6 +1190,11 @@ window_event_result options_menu::event_handler(const d_event &event)
 				case options_menu_items::misc:
 					gameplay_config();
 					break;
+#if defined(__SWITCH__) && DXX_USE_OGL
+				case options_menu_items::vr:
+					vr_settings();
+					break;
+#endif
 			}
 			return window_event_result::handled;	// stay in menu until escape
 		}
@@ -1778,6 +1793,266 @@ public:
 
 namespace dsx {
 namespace {
+
+#if defined(__SWITCH__) && DXX_USE_OGL
+struct vr_calibration_menu_items
+{
+	enum { preview, alignment_hint, lens_spacing, depth, world_scale, oled_preset, lcd_defaults, count };
+	std::array<newmenu_item, count> m;
+
+	vr_calibration_menu_items()
+	{
+		nm_set_item_text(m[preview], "");
+		nm_set_item_text(m[alignment_hint], "Align the white cross first");
+		nm_set_item_number(m[lens_spacing], "Lens spacing (px at 720p)", switch_vr_lens_spacing_px(),
+			switch_vr_min_lens_spacing, switch_vr_max_lens_spacing);
+		nm_set_item_number(m[depth], "Stereo depth (%)", PlayerCfg.VRKitCalibration.depth_percent, 0, 100);
+		nm_set_item_number(m[world_scale], "World scale (%)", PlayerCfg.VRKitCalibration.world_scale_percent,
+			switch_vr_min_world_scale, switch_vr_max_world_scale);
+		nm_set_item_menu(m[oled_preset], "OLED preset (65 mm)");
+		nm_set_item_menu(m[lcd_defaults], "Reset to LCD defaults");
+	}
+};
+
+struct vr_calibration_menu final : vr_calibration_menu_items, newmenu
+{
+	const switch_vr_calibration initial_calibration{PlayerCfg.VRKitCalibration};
+
+	explicit vr_calibration_menu(grs_canvas &src) :
+		newmenu(menu_title{nullptr}, menu_subtitle{"VR Kit calibration"}, menu_filename{nullptr},
+			tiny_mode_flag::normal, tab_processing_flag::ignore, adjusted_citem::create(m, lens_spacing),
+			src, draw_box_flag::menu_background, 52)
+	{
+	}
+
+	window_event_result event_handler(const d_event &event) override
+	{
+		auto &cfg = PlayerCfg.VRKitCalibration;
+		switch (event.type)
+		{
+			case event_type::window_created:
+				switch_vr_set_calibrating(true);
+				switch_vr_log_calibration();
+				break;
+			case event_type::window_close:
+				switch_vr_set_calibrating(false);
+				if (cfg != initial_calibration)
+					write_player_file();
+				break;
+			case event_type::newmenu_draw:
+			{
+				const auto &area = m[preview];
+				switch_vr_draw_calibration_targets(w_canv, w_canv.cv_bitmap.bm_w / 2,
+					area.y + area.h / 2, std::min<int>(area.h / 5, w_canv.cv_bitmap.bm_w / 20));
+				break;
+			}
+			case event_type::newmenu_changed:
+			{
+				const auto item = static_cast<const d_change_event &>(event).citem;
+				if (item == lens_spacing && m[lens_spacing].value != static_cast<int>(switch_vr_lens_spacing_px()))
+				{
+					cfg.lens_spacing_px = m[lens_spacing].value;
+					switch_vr_log_calibration();
+				}
+				else if (item == depth && m[depth].value != cfg.depth_percent)
+				{
+					cfg.depth_percent = m[depth].value;
+					switch_vr_log_calibration();
+				}
+				else if (item == world_scale && m[world_scale].value != cfg.world_scale_percent)
+				{
+					cfg.world_scale_percent = m[world_scale].value;
+					switch_vr_log_calibration();
+				}
+				break;
+			}
+			case event_type::newmenu_selected:
+			{
+				const auto item = static_cast<const d_select_event &>(event).citem;
+				if (item == oled_preset || item == lcd_defaults)
+				{
+					cfg.panel = item == oled_preset ? switch_vr_panel_profile::oled : switch_vr_panel_profile::lcd;
+					cfg.lens_spacing_px = 0;
+					cfg.depth_percent = item == oled_preset ? 0 : switch_vr_calibration{}.depth_percent;
+					m[lens_spacing].value = switch_vr_lens_spacing_px();
+					m[depth].value = cfg.depth_percent;
+					switch_vr_log_calibration();
+				}
+				return window_event_result::handled;
+			}
+			default:
+				break;
+		}
+		return newmenu::event_handler(event);
+	}
+};
+
+struct vr_distortion_menu_items
+{
+	enum { preview, hint, correction, edge_correction, reset, count };
+	std::array<newmenu_item, count> m;
+
+	vr_distortion_menu_items()
+	{
+		nm_set_item_text(m[preview], "");
+		nm_set_item_text(m[hint], "Check straight lines and cell spacing");
+		nm_set_item_number(m[correction], "K1 (inner field, x100)", 0, 0, switch_vr_max_distortion);
+		m[correction].number().min_value = switch_vr_min_distortion;
+		m[correction].value = PlayerCfg.VRKitCalibration.distortion;
+		nm_set_item_number(m[edge_correction], "K2 (outer field, x100)", 0, 0, switch_vr_max_edge_distortion);
+		m[edge_correction].number().min_value = switch_vr_min_edge_distortion;
+		m[edge_correction].value = PlayerCfg.VRKitCalibration.edge_distortion;
+		nm_set_item_menu(m[reset], "Set correction to zero");
+	}
+
+	void update_limits(const switch_vr_calibration &cfg)
+	{
+		m[correction].number().min_value = switch_vr_min_k1(cfg.edge_distortion);
+		m[edge_correction].number().min_value = switch_vr_min_k2(cfg.distortion);
+	}
+};
+
+struct vr_distortion_menu final : vr_distortion_menu_items, newmenu
+{
+	const switch_vr_calibration initial_calibration{PlayerCfg.VRKitCalibration};
+
+	explicit vr_distortion_menu(grs_canvas &src) :
+		newmenu(menu_title{nullptr}, menu_subtitle{nullptr}, menu_filename{nullptr}, tiny_mode_flag::normal,
+			tab_processing_flag::ignore, adjusted_citem::create(m, correction), src, draw_box_flag::none, 145)
+	{
+	}
+
+	window_event_result event_handler(const d_event &event) override
+	{
+		auto &cfg = PlayerCfg.VRKitCalibration;
+		switch (event.type)
+		{
+			case event_type::window_created:
+				update_limits(cfg);
+				switch_vr_set_calibrating(true);
+				switch_vr_log_calibration();
+				break;
+			case event_type::window_close:
+				switch_vr_set_calibrating(false);
+				if (cfg != initial_calibration)
+					write_player_file();
+				break;
+			case event_type::window_draw:
+				switch_vr_draw_distortion_grid();
+				gr_rect(w_canv, 0, m[hint].y - FSPACY(3), w_canv.cv_bitmap.bm_w - 1,
+					m[reset].y + m[reset].h + FSPACY(3), gr_find_closest_color(0, 0, 0));
+				break;
+			case event_type::newmenu_changed:
+			{
+				const auto item = static_cast<const d_change_event &>(event).citem;
+				if (item == correction && m[correction].value != cfg.distortion)
+					cfg.distortion = m[correction].value;
+				else if (item == edge_correction && m[edge_correction].value != cfg.edge_distortion)
+					cfg.edge_distortion = m[edge_correction].value;
+				else
+					break;
+				update_limits(cfg);
+				switch_vr_log_calibration();
+				break;
+			}
+			case event_type::newmenu_selected:
+				if (static_cast<const d_select_event &>(event).citem == reset)
+				{
+					cfg.distortion = 0;
+					cfg.edge_distortion = 0;
+					m[correction].value = 0;
+					m[edge_correction].value = 0;
+					update_limits(cfg);
+					switch_vr_log_calibration();
+				}
+				return window_event_result::handled;
+			default:
+				break;
+		}
+		return newmenu::event_handler(event);
+	}
+};
+
+struct vr_settings_menu_items
+{
+	enum { enabled, calibration, distortion, console, automatic, lcd, oled, count };
+	std::array<newmenu_item, count> m;
+
+	vr_settings_menu_items()
+	{
+		nm_set_item_checkbox(m[enabled], "VR Kit stereoscopic 3D", PlayerCfg.VRKitStereoscopic3D);
+		nm_set_item_menu(m[calibration], "Lens spacing and depth...");
+		nm_set_item_menu(m[distortion], "Lens distortion...");
+		nm_set_item_text(m[console], switch_vr_detected_panel_label());
+		const auto panel = PlayerCfg.VRKitCalibration.panel;
+		nm_set_item_radio(m[automatic], "Use detected panel", panel == switch_vr_panel_profile::automatic, 0);
+		nm_set_item_radio(m[lcd], "Force LCD profile", panel == switch_vr_panel_profile::lcd, 0);
+		nm_set_item_radio(m[oled], "Force OLED profile", panel == switch_vr_panel_profile::oled, 0);
+	}
+};
+
+struct vr_settings_menu final : vr_settings_menu_items, newmenu
+{
+	explicit vr_settings_menu(grs_canvas &src) :
+		newmenu(menu_title{nullptr}, menu_subtitle{"VR Settings"}, menu_filename{nullptr}, tiny_mode_flag::normal,
+			tab_processing_flag::ignore, adjusted_citem::create(m, enabled), src)
+	{
+	}
+
+	window_event_result event_handler(const d_event &event) override
+	{
+		switch (event.type)
+		{
+			case event_type::newmenu_changed:
+			{
+				const auto item = static_cast<const d_change_event &>(event).citem;
+				if (item == enabled)
+					PlayerCfg.VRKitStereoscopic3D = m[enabled].value != 0;
+				else if (item >= automatic && item <= oled)
+				{
+					const auto panel = static_cast<switch_vr_panel_profile>(item - automatic);
+					if (panel != PlayerCfg.VRKitCalibration.panel)
+					{
+						PlayerCfg.VRKitCalibration.panel = panel;
+						switch_vr_log_calibration();
+					}
+				}
+				break;
+			}
+			case event_type::newmenu_selected:
+				switch (static_cast<const d_select_event &>(event).citem)
+				{
+					case calibration:
+						window_create<vr_calibration_menu>(grd_curscreen->sc_canvas);
+						break;
+					case distortion:
+						window_create<vr_distortion_menu>(grd_curscreen->sc_canvas);
+						break;
+				}
+				return window_event_result::handled;
+			case event_type::window_activated:
+			{
+				const auto panel = PlayerCfg.VRKitCalibration.panel;
+				m[automatic].value = panel == switch_vr_panel_profile::automatic;
+				m[lcd].value = panel == switch_vr_panel_profile::lcd;
+				m[oled].value = panel == switch_vr_panel_profile::oled;
+				break;
+			}
+			case event_type::window_close:
+				write_player_file();
+				break;
+			default:
+				break;
+		}
+		return newmenu::event_handler(event);
+	}
+};
+
+void vr_settings()
+{
+	window_create<vr_settings_menu>(grd_curscreen->sc_canvas);
+}
+#endif
 
 struct input_config_menu : input_config_menu_items, newmenu
 {

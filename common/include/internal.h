@@ -13,6 +13,7 @@
 #include "ogl_init.h" // interface to OpenGL module
 #include "ogl_extensions.h"
 #include "gr.h"
+#include "switch-vr.h"
 
 namespace dcx {
 void ogl_init_texture_list_internal(void);
@@ -56,8 +57,25 @@ static constexpr GLfloat CPAL2Tb(const color_palette_index c)
 
 namespace dcx {
 extern unsigned last_width,last_height;
+#ifdef __SWITCH__
+void ogl_draw_arrays(GLenum mode, GLint first, GLsizei count);
+#else
+inline void ogl_draw_arrays(GLenum mode, GLint first, GLsizei count)
+{
+	glDrawArrays(mode, first, count);
+}
+#endif
 static inline void OGL_VIEWPORT(const unsigned x, const unsigned y, const unsigned w, const unsigned h)
 {
+#ifdef __SWITCH__
+	if (switch_vr_active())
+	{
+		last_width = w;
+		last_height = h;
+		switch_vr_set_viewport(x, y, w, h);
+		return;
+	}
+#endif
 	if (w!=last_width || h!=last_height)
 	{
 		last_width = w;
