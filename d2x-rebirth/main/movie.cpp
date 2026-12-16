@@ -41,6 +41,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "config.h"
 #include "physfsx.h"
 #include "key.h"
+#include "joy.h"
 #include "mouse.h"
 #include "digi.h"
 #include "songs.h"
@@ -277,6 +278,10 @@ struct movie : window, mixin_trackable_window
 
 window_event_result movie_pause_window::event_handler(const d_event &event)
 {
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+	if (switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_A) || switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_B))
+		return window_event_result::close;
+#endif
 	switch (event.type)
 	{
 		case event_type::mouse_button_down:
@@ -333,7 +338,11 @@ window_event_result movie::event_handler(const d_event &event)
 		{
 			const auto btn = event_joystick_get_button(event);
 #if SDL_MAJOR_VERSION == 2
-			if (btn == SDL_CONTROLLER_BUTTON_B || btn == SDL_CONTROLLER_BUTTON_BACK)
+			if (btn == SDL_CONTROLLER_BUTTON_B || btn == SDL_CONTROLLER_BUTTON_BACK
+#ifdef __SWITCH__
+				|| btn == SDL_CONTROLLER_BUTTON_A
+#endif
+				)
 #else
 			if (btn == 1)
 #endif

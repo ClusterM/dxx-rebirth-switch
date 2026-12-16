@@ -152,9 +152,6 @@ static void InitGameArg()
 {
 	CGameArg.SysMaxFPS = MAXIMUM_FPS;
 	CGameArg.SysRenderZoomAdjustment = 0;
-#if defined(__SWITCH__) && DXX_MAX_JOYSTICKS
-	CGameArg.CtlNoJoystick = true;
-#endif
 #if DXX_USE_UDP
 	CGameArg.MplUdpHostAddr = UDP_MANUAL_ADDR_DEFAULT;
 #if DXX_USE_TRACKER

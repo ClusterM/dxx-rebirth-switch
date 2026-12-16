@@ -18,6 +18,9 @@
 #include <memory>
 #include <vector>
 #include <array>
+#ifdef __SWITCH__
+#include "window.h"
+#endif
 #include "key.h"
 #include "dxxerror.h"
 #include "timer.h"
@@ -101,6 +104,29 @@ constexpr unsigned GC_NUM_AXES = SDL_CONTROLLER_AXIS_MAX;
 constexpr unsigned GC_NUM_VIRTUAL_BUTTONS = GC_NUM_BUTTONS + (2 * GC_NUM_AXES);
 constexpr unsigned GC_AXIS_BUTTON_START = GC_NUM_BUTTONS;
 
+#ifdef __SWITCH__
+// The Switch portlib's built-in mapping orders the face buttons by position.
+// Use the physical labels and keep all other input IDs stable.
+constexpr char switch_controller_mapping[]{
+	"000038f853776974636820436f6e7400,Switch Controller,"
+	"a:b0,b:b1,x:b2,y:b3,leftstick:b4,rightstick:b5,leftshoulder:b6,rightshoulder:b7,"
+	"lefttrigger:b8,righttrigger:b9,start:b10,back:b11,dpleft:b12,dpup:b13,"
+	"dpright:b14,dpdown:b15,leftx:a0,lefty:a1,rightx:a2,righty:a3,"
+};
+
+#if DXX_MAX_BUTTONS_PER_JOYSTICK
+std::array<bool, GC_NUM_BUTTONS> switch_buttons{};
+const window *switch_back_window{};
+const window *switch_x_window{};
+bool switch_back_used{};
+#endif
+
+bool switch_player_one(const SDL_JoystickID instance_id)
+{
+	return num_controllers && GameControllers.front().instance_id == instance_id;
+}
+#endif
+
 static const char *gc_button_name(int button)
 {
 	switch (button)
@@ -109,13 +135,21 @@ static const char *gc_button_name(int button)
 		case SDL_CONTROLLER_BUTTON_B: return "B";
 		case SDL_CONTROLLER_BUTTON_X: return "X";
 		case SDL_CONTROLLER_BUTTON_Y: return "Y";
-		case SDL_CONTROLLER_BUTTON_BACK: return "Back";
-		case SDL_CONTROLLER_BUTTON_GUIDE: return "Guide";
+		case SDL_CONTROLLER_BUTTON_BACK:
+#ifdef __SWITCH__
+			return "-";
+		case SDL_CONTROLLER_BUTTON_START: return "+";
+		case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: return "L";
+		case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return "R";
+#else
+			return "Back";
 		case SDL_CONTROLLER_BUTTON_START: return "Start";
-		case SDL_CONTROLLER_BUTTON_LEFTSTICK: return "L3";
-		case SDL_CONTROLLER_BUTTON_RIGHTSTICK: return "R3";
 		case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: return "LB";
 		case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return "RB";
+#endif
+		case SDL_CONTROLLER_BUTTON_GUIDE: return "Guide";
+		case SDL_CONTROLLER_BUTTON_LEFTSTICK: return "L3";
+		case SDL_CONTROLLER_BUTTON_RIGHTSTICK: return "R3";
 		case SDL_CONTROLLER_BUTTON_DPAD_UP: return "Up";
 		case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return "Down";
 		case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return "Left";
@@ -137,9 +171,15 @@ constexpr std::array<char, 3> gc_axis_name(const SDL_GameControllerAxis axis)
 		case SDL_CONTROLLER_AXIS_RIGHTY:
 			return {"RY"};
 		case SDL_CONTROLLER_AXIS_TRIGGERLEFT:
+#ifdef __SWITCH__
+			return {"ZL"};
+		case SDL_CONTROLLER_AXIS_TRIGGERRIGHT:
+			return {"ZR"};
+#else
 			return {"LT"};
 		case SDL_CONTROLLER_AXIS_TRIGGERRIGHT:
 			return {"RT"};
+#endif
 		default:
 			[[unlikely]];
 			return {"?\0"};
@@ -158,7 +198,9 @@ constexpr auto gc_key_map{[]() {
 	gc_key_map[SDL_CONTROLLER_BUTTON_DPAD_DOWN] = KEY_DOWN;
 	gc_key_map[SDL_CONTROLLER_BUTTON_DPAD_LEFT] = KEY_LEFT;
 	gc_key_map[SDL_CONTROLLER_BUTTON_DPAD_RIGHT] = KEY_RIGHT;
+#ifndef __SWITCH__
 	gc_key_map[SDL_CONTROLLER_BUTTON_START] = KEY_PAUSE;
+#endif
 	gc_key_map[SDL_CONTROLLER_BUTTON_BACK] = KEY_ESC;
 	gc_key_map[SDL_CONTROLLER_BUTTON_LEFTSTICK] = KEY_F4 + KEY_SHIFTED; // Guidebot menu (D2)
 	// Left stick axis-buttons map to arrows for menu navigation
@@ -223,6 +265,11 @@ static void gc_load_controller_db()
 
 static void gc_open_controller(int device_index)
 {
+#ifdef __SWITCH__
+	// The portlib exposes eight fixed slots. Slot zero combines handheld and Player 1.
+	if (device_index != 0)
+		return;
+#endif
 	// Check if already open (SDL2 may fire ADDED for already-connected devices)
 	const auto instance_id = SDL_JoystickGetDeviceInstanceID(device_index);
 	for (int i = 0; i < num_controllers; i++)
@@ -303,6 +350,10 @@ void gamecontroller_init()
 
 	// Load external controller database
 	gc_load_controller_db();
+#ifdef __SWITCH__
+	if (SDL_GameControllerAddMapping(switch_controller_mapping) < 0)
+		con_printf(CON_NORMAL, "gamecontroller: could not set Switch button labels: %s", SDL_GetError());
+#endif
 
 	// Enable controller events
 	SDL_GameControllerEventState(SDL_ENABLE);
@@ -324,6 +375,13 @@ void gamecontroller_init()
 		auto &text_pos = gcbutton_text[base];
 		auto &text_neg = gcbutton_text[base + 1];
 		auto &&name{gc_axis_name(static_cast<SDL_GameControllerAxis>(i))};
+#ifdef __SWITCH__
+		if (i >= SDL_CONTROLLER_AXIS_TRIGGERLEFT)
+		{
+			snprintf(text_pos.data(), text_pos.size(), "%s", name.data());
+			continue;
+		}
+#endif
 		snprintf(text_pos.data(), text_pos.size(), "+%s", name.data());
 		snprintf(text_neg.data(), text_neg.size(), "-%s", name.data());
 	}
@@ -347,6 +405,13 @@ void gamecontroller_close()
 
 void gamecontroller_flush()
 {
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+	switch_back_window = nullptr;
+	switch_x_window = nullptr;
+	if (num_controllers)
+		for (unsigned i = 0; i != switch_buttons.size(); ++i)
+			switch_buttons[i] = SDL_GameControllerGetButton(GameControllers.front().handle.get(), static_cast<SDL_GameControllerButton>(i));
+#endif
 	if (!num_controllers)
 		return;
 	gc_axis_values = {};
@@ -359,6 +424,26 @@ window_event_result gc_button_handler(const SDL_ControllerButtonEvent *const cbe
 	const unsigned button = cbe->button;
 	if (button >= GC_NUM_BUTTONS)
 		return window_event_result::ignored;
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+	if (!switch_player_one(cbe->which))
+		return window_event_result::ignored;
+	const bool down = cbe->type == SDL_CONTROLLERBUTTONDOWN;
+	if (std::exchange(switch_buttons[button], down) == down)
+		return window_event_result::handled;
+	if (button == SDL_CONTROLLER_BUTTON_BACK)
+	{
+		if (down)
+		{
+			switch_back_window = window_get_front();
+			switch_back_used = false;
+		}
+		else if (const auto owner = std::exchange(switch_back_window, nullptr); owner && owner == window_get_front() && !switch_back_used)
+			return event_keycommand_send(KEY_ESC);
+		return window_event_result::handled;
+	}
+	if (button == SDL_CONTROLLER_BUTTON_X)
+		switch_x_window = down ? window_get_front() : nullptr;
+#endif
 
 	const d_event_joystickbutton event{
 		(cbe->type == SDL_CONTROLLERBUTTONDOWN) ? event_type::joystick_button_down : event_type::joystick_button_up,
@@ -381,6 +466,10 @@ static window_event_result gc_send_axis_button_event(unsigned button, event_type
 
 window_event_result gc_axisbutton_handler(const SDL_ControllerAxisEvent *const cae)
 {
+#ifdef __SWITCH__
+	if (!switch_player_one(cae->which))
+		return window_event_result::ignored;
+#endif
 	const auto axis = cae->axis;
 	if (axis >= GC_NUM_AXES)
 		return window_event_result::ignored;
@@ -415,6 +504,10 @@ window_event_result gc_axisbutton_handler(const SDL_ControllerAxisEvent *const c
 
 window_event_result gc_axis_handler(const SDL_ControllerAxisEvent *const cae)
 {
+#ifdef __SWITCH__
+	if (!switch_player_one(cae->which))
+		return window_event_result::ignored;
+#endif
 	const auto axis = cae->axis;
 	if (axis >= GC_NUM_AXES)
 		return window_event_result::ignored;
@@ -442,10 +535,35 @@ window_event_result gc_device_removed(const SDL_ControllerDeviceEvent *const cde
 {
 	con_printf(CON_NORMAL, "gamecontroller: device removed (instance %d)", cde->which);
 	gc_close_controller(cde->which);
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+	switch_buttons = {};
+	gamecontroller_flush();
+#endif
 	return window_event_result::handled;
 }
 
 #if DXX_MAX_BUTTONS_PER_JOYSTICK
+#ifdef __SWITCH__
+bool switch_controller_button_down(const d_event &event, const SDL_GameControllerButton button)
+{
+	return event.type == event_type::joystick_button_down && event_joystick_get_button(event) == button;
+}
+
+bool switch_controller_take_reset()
+{
+	if (!switch_back_window || switch_back_window != window_get_front())
+		return false;
+	switch_back_used = true;
+	return true;
+}
+
+bool switch_controller_reordering()
+{
+	return switch_x_window && switch_x_window == window_get_front();
+}
+
+#endif
+
 bool gamecontroller_translate_menu_key(const unsigned button)
 {
 	if (button >= gc_key_map.size())
