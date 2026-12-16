@@ -760,7 +760,7 @@ window_event_result scores_menu::event_handler(const d_event &event)
 			if (citem < 0)
 				gr_string(canvas, game_font, 0x8000, fspacy(125) + fspacy_column_labels,
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
-					num_controllers ? "Hold - + X to reset" :
+					num_controllers ? "Hold - and X to reset" :
 #endif
 					TXT_PRESS_CTRL_R);
 
