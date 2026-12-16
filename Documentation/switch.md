@@ -30,10 +30,51 @@ Copy that combined tree to your **own** card. Either `--d1` or `--d2` may be omi
 - Use the D-pad or left stick to navigate, **A** to confirm and **B** to go back. **−** opens the in-game menu, closes the map, and acts as Escape elsewhere. Save and load from the in-game menu. On a briefing, **A** advances the text or page and **B** skips the briefing. Either button skips a title screen or movie.
 - When a text or number field is active, press **+** to open the Switch keyboard. Text fields use the system's QWERTY mode and accept printable ASCII. Number fields use the numeric keypad. To name a save, select the slot with **A** first. Confirm the keyboard entry, then press **A** in the game to submit the field. A USB keyboard can also fill in the fields directly.
 - The music settings' **Browse** entries can navigate the SD card from `sdmc:/`. Select a directory or an M3U playlist for level music, or an individual track for the main menu, briefings, credits, escape sequence, or ending. Relative paths in an SD card playlist are resolved from the playlist's directory.
+- In the file browser, **L/R** jump to the first or last entry. D-pad left or right moves one page back or forward.
 - In **Options → Controls → Customize Joystick**, press **A** to start a binding, **X** to clear it, or hold **−** and press **X** to reset the screen's bindings. While assigning an input, press **−** to cancel. If you have a pilot from the keyboard-and-mouse build, check **Use joystick** in Controls and reset the joystick bindings to load the Switch defaults.
 - The default left stick controls thrust and sideways movement. The right stick turns and pitches. **L/R** roll, **ZR/ZL** fire the primary and secondary weapons, and D-pad down opens the map. D-pad left and right cycle primary and secondary weapons. Both mouse and joystick input are enabled for new Switch pilots when the controller initializes.
 - **X** opens the delete prompt for the selected pilot or demo. Hold **−** and press **X** to open the high-score reset prompt. In the weapon priority lists, hold **X** while pressing D-pad up or down to move one row, and left or right to move to the first or last row. The existing USB shortcuts also cover demo format conversion and Descent II marker deletion.
 - During demo playback, the D-pad and left stick act as arrow keys. Up resumes playback, down pauses, and left or right steps one frame. Hold **L** with left or right to rewind or fast-forward. Hold **R** with left or right to jump to the beginning or end. **−** exits playback.
+
+## Playing ripped CD audio
+
+Since the Nintendo Switch lacks a CD drive, rip the audio tracks on a computer and play them from the SD card using Jukebox. Use Ogg Vorbis (`.ogg`) or MP3 (`.mp3`). If your rip is in WAV format, convert each audio track first. For example, use FFmpeg to convert a track to Ogg Vorbis.
+
+```sh
+ffmpeg -i 06.wav -c:a libvorbis -q:a 5 06.ogg
+```
+
+1. Copy the tracks to a folder on the SD card, such as `sdmc:/Music/Descent/`. Track filenames are arbitrary.
+2. In **Options → Sound & Music**, set **Music type** to **Jukebox**.
+3. In **Path for level music (Browse...)**, select a folder containing just the level tracks or select an M3U playlist. An M3U lists one track per line in playback order. Relative paths are resolved from the playlist's directory.
+4. Select **One track per level** to play the first listed track on level 1, the second on level 2, and so on. The list wraps when there are more levels than tracks.
+5. Assign the other tracks individually with **Main menu (Browse...)**, **Briefing (Browse...)**, **Credits (Browse...)**, **Escape sequence (Browse...)**, and **Game ending (Browse...)**.
+
+### Example for the 14-track Descent Macintosh CD
+
+Track 01 contains the game data. If your rip numbers only the audio files, its first file corresponds to CD track 02. The following example uses filenames that match the original CD track numbers.
+
+| File | Music setting |
+| --- | --- |
+| `02.ogg` | Main menu |
+| `03.ogg` | Briefing |
+| `04.ogg` | Escape sequence |
+| `05.ogg` | Credits |
+| `06.ogg`–`13.ogg` | Level music |
+| `14.ogg` | Game ending |
+
+Save this as `levels.m3u` next to the tracks and select it in **Path for level music (Browse...)**.
+
+```text
+06.ogg
+07.ogg
+08.ogg
+09.ogg
+10.ogg
+11.ogg
+12.ogg
+13.ogg
+```
 
 ## Testing
 
