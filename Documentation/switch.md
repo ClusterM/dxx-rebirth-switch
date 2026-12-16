@@ -37,7 +37,7 @@ The game reads one controller at a time: the handheld controls, a pair of Joy-Co
 
 - Menus: navigate with the D-pad or left stick. Press **A** to confirm and **B** to go back.
 - Game: **−** opens the game menu.
-- Map: **−** closes the map. In Descent II, **+** opens **Markers** menu.
+- Map: **−** closes the map. In Descent II, hold **−** and press **+** to open **Markers** menu.
 - Briefings: **A** advances and **B** skips. Either button skips a title screen or movie.
 - Text fields: **+** to edit a focused text field with the system keyboard.
 - Control bindings: **X** to clear, hold **−** and press **X** to restore defaults, press **−** by itself to cancel an active binding.
