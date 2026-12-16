@@ -1160,7 +1160,8 @@ void play_homing_warning(const player_info &player_info)
 		}
 #ifdef __SWITCH__
 		// Beep rate is 1 at the far clamp and 8 when the missile is closest.
-		if (Game_wind && window_get_front() == Game_wind)
+		if (Game_wind && window_get_front() == Game_wind &&
+			!(PlayerCfg.PauseInWeaponWheel && Game_wind->wheel.active()))
 		{
 			const auto rate = static_cast<float>(F1_0) / static_cast<float>(beep_delay);
 			const auto min_freq = 500.0f;
