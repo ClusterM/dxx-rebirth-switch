@@ -35,6 +35,9 @@ enum class escort_menu_style : bool
 };
 extern void change_guidebot_name(void);
 void do_escort_menu(escort_menu_style);
+#ifdef __SWITCH__
+void do_switch_escort_menu();
+#endif
 void detect_escort_goal_accomplished(vmobjptridx_t index);
 void detect_escort_goal_fuelcen_accomplished();
 void set_escort_special_goal(d_unique_buddy_state &BuddyState, int key);
