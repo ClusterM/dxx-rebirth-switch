@@ -49,6 +49,12 @@ jobs:
    with:
      publish_artifacts: ${{ github.event_name == 'push' || (github.event_name != 'pull_request' && inputs.publish_artifacts) }}
 
+  switch:
+    name: Package Switch
+    uses: ./.github/workflows/package-switch.yml
+    with:
+      publish_artifacts: ${{ github.event_name == 'push' || (github.event_name != 'pull_request' && inputs.publish_artifacts) }}
+
   python:
     name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-26.04

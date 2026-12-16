@@ -1,0 +1,56 @@
+name: Package - Switch
+on:
+  workflow_dispatch:
+    inputs:
+      publish_artifacts:
+        description: Package and upload build artifacts
+        type: boolean
+        default: true
+  workflow_call:
+    inputs:
+      publish_artifacts:
+        description: Package and upload build artifacts
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: switch-${{ github.workflow_ref }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Nintendo Switch
+    runs-on: ubuntu-24.04
+    container:
+      image: devkitpro/devkita64:20260219@sha256:1fc388c3a0d34bd2045a6dadcb1020e069d5f876a187fd705de14b4440c00282
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Install host dependencies
+        run: |
+          apt-get update
+          # The SD package uses the FreePats example config and license files.
+          apt-get install -y --no-install-recommends \
+            -o 'Dpkg::Options::=--path-include=/usr/share/doc/freepats/*' \
+            scons imagemagick freepats
+
+      - name: Build both NROs
+        run: JOBS="$(nproc)" bash scripts/switch/build.sh
+
+      - name: Stage SD card layout
+        if: ${{ inputs.publish_artifacts }}
+        run: bash scripts/switch/stage-sd.sh
+
+      - name: Upload Switch package
+        if: ${{ inputs.publish_artifacts }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: DXX-Rebirth-Switch
+          path: build/switch/sd/
+          if-no-files-found: error
