@@ -47,3 +47,13 @@ For a display regression test in Ryujinx 1.4, launch once with `--disable-docked
 **Verified in Ryujinx 1.4.0 with PC retail data:** both games created a pilot using the emulated keyboard, rendered the first level, responded to flight controls and mouse fire, and loaded a saved game in a new emulator process. The staged FreePats bank was present during the audio tests; no external MIDI player or pre-rendered music files were used.
 
 **Not tested on physical hardware:** USB enumeration in the dock, on-device audio output, and sustained frame rate. To repeat the smoke test on the console, create a pilot, start the first level, move and fire, check that the level music continues over the effects, save with Alt+F2, exit, relaunch and choose Load Game.
+
+## Development on hardware with NXLink
+
+Install the game data and MIDI bank on the SD card once. In Homebrew Menu, press **Y** to activate NetLoader. Then run this from the PC on the same network, replacing the address with the console's address:
+
+```sh
+nxlink -a SWITCH_IP -s build/switch/d1x-rebirth.nro
+```
+
+`-s` keeps a listener for the game's console logs. A successful connection starts with `DXX-Rebirth: NXLink logging connected.` Game logs use a dedicated socket; stdout and stderr remain attached to their original devices. Upload, logging and return to Homebrew Menu after quitting Descent were verified on a physical Switch. The `DXX-Rebirth: engine shutdown complete.` line only confirms engine cleanup; verify the loader return on the console. If upload succeeds but no logs appear, check whether the Switch can connect back to the PC on TCP port 28771. The SD `gamelog.txt` still works without a receiver. NXLink does not stream video or forward input.
