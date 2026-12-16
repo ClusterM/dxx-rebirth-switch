@@ -4,7 +4,7 @@
 
 - **Hardware-accelerated graphics.** OpenGL ES 1.1 rendering with colored dynamic lighting, texture filtering, transparency effects, and optional 4× multisampling.
 - **Automatic display resolution.** The game follows the system-selected resolution when docking or undocking during play. Docked resolution follows the Switch's TV output setting.
-- **Built-in MIDI music.** Both games play their MIDI soundtracks through TiMidity using the included FreePats instrument bank.
+- **Built-in MIDI music.** Both games play their MIDI soundtracks through TiMidity using the included FreePats instrument bank. Optional Descent 1 music packs can replace that soundtrack under Built-in/Addon Music.
 - **Custom soundtracks.** Jukebox plays music from a folder or an M3U playlist.
 - **SD card music browser.** Browse from `sdmc:/` to select music files, folders, and playlists anywhere on the SD card.
 - **Native on-screen keyboard.** Press **+** on an active menu field to open the Nintendo Switch keyboard.
@@ -25,7 +25,7 @@ Download the **DXX-Rebirth-Switch** package from the [GitHub Releases page](http
 1. For **Descent**, put your game data in `sdmc:/switch/dxx-rebirth-data/d1/` and launch **d1x-rebirth** from Homebrew Menu.
 2. For **Descent II**, put your game data in `sdmc:/switch/dxx-rebirth-data/d2/` and launch **d2x-rebirth** from Homebrew Menu.
 
-Each NRO goes directly under `sdmc:/switch/`. Use Homebrew Menu in application mode for the full memory budget. The package supplies the engines and the MIDI bank. You provide the game data. See the [game data file list](../INSTALL.markdown) for supported editions and optional Descent II movies.
+Each NRO goes directly under `sdmc:/switch/`. Use Homebrew Menu in application mode for the full memory budget. The package supplies the engines and the MIDI bank. You provide the game data. See the [game data file list](../INSTALL.markdown) for supported editions and optional Descent II movies. Optional Descent 1 music packs, PlayStation movies, and hi-res menus are described under [Music](#music) and [Optional Descent 1 add-ons](#optional-descent-1-add-ons).
 
 Put add-on mission files and their accompanying HOG archives in the `missions/` subdirectory of the corresponding game data folder. The games create a `saves/` directory in each data folder for pilots, saved games, settings, demos, and `gamelog.txt`. Keep the shared instrument bank in `sdmc:/switch/dxx-rebirth-data/timidity/` for MIDI playback.
 
@@ -135,7 +135,23 @@ You can enable anisotropic filtering, colored dynamic light, transparency effect
 
 ## Music
 
-Just like on other platforms, under **Options → Sound & Music**, choose **Built-in/Addon Music** for the original MIDI soundtrack or **Jukebox** for your own music.
+Under **Options → Sound & Music**, choose **Built-in/Addon Music** for the HOG MIDI soundtrack or a music `.dxa` pack, or **Jukebox** for tracks from a folder or M3U playlist. Use one of those modes at a time. A music pack under Built-in/Addon Music and a Jukebox path for the same soundtrack will not work together: the game follows only the selected mode.
+
+### Built-in music packs
+
+Copy **one** music `.dxa` into `sdmc:/switch/dxx-rebirth-data/d1/` and leave **Built-in/Addon Music** selected. The pack replaces the song list from `descent.hog`, so do not install more than one music `.dxa` at once. The packs below are hosted by [PuMo](https://pumosoftware.com/) and listed in the [Inferno engine readme](https://github.com/nbayazes/Inferno/blob/engine/readme.md).
+
+| Pack | Download |
+| --- | --- |
+| SC-55 MIDI (recommended default) | [d1xr-sc55-music.dxa](https://pumosoftware.com/files/descent/dxa/d1xr-sc55-music.dxa) |
+| OPL3 MIDI | [d1xr-opl3-music.dxa](https://pumosoftware.com/files/descent/dxa/d1xr-opl3-music.dxa) |
+| Roland SC MIDI | [d1midi-rolandsc.dxa](https://pumosoftware.com/files/descent/dxa/d1midi-rolandsc.dxa) |
+| AWE64 MIDI | [d1midi-awe64.dxa](https://pumosoftware.com/files/descent/dxa/d1midi-awe64.dxa) |
+| Macintosh CD audio | [d1cda-mac.dxa](https://pumosoftware.com/files/descent/dxa/d1cda-mac.dxa) |
+
+The Macintosh CD pack is the same soundtrack as the Jukebox Mac CD rip below, already mapped to levels. Prefer the `.dxa` under Built-in/Addon Music, or rip the CD for Jukebox; do not use both at once.
+
+### Jukebox
 
 1. Copy Ogg Vorbis (`.ogg`) or MP3 (`.mp3`) tracks to a folder on the SD card, such as `sdmc:/Music/Descent/`.
 2. Open **Path for level music (Browse...)** and select an M3U playlist or open a folder and choose `<this directory>`.
@@ -143,7 +159,7 @@ Just like on other platforms, under **Options → Sound & Music**, choose **Buil
 
 In the file browser, press **L** or **R** to jump to the first or last entry. D-pad **Left** or **Right** changes pages. In a level, open **Game Menu → Jukebox** to play or pause, or select the previous or next track.
 
-### Playing ripped CD audio
+### Playing ripped CD audio through Jukebox
 
 Since the Nintendo Switch lacks a CD drive, rip the audio tracks on a computer and play them from the SD card through Jukebox. Use Ogg Vorbis or MP3 so the music browser can list the tracks. For a WAV rip, you can convert each track with FFmpeg.
 
@@ -175,7 +191,29 @@ For level music, save the following as `levels.m3u` next to the tracks and choos
 13.ogg
 ```
 
-Don't forget to select **One track per level**.
+Don't forget to select **One track per level**. If you already use [d1cda-mac.dxa](https://pumosoftware.com/files/descent/dxa/d1cda-mac.dxa) under Built-in/Addon Music, skip this Jukebox setup.
+
+
+## Optional Descent 1 add-ons
+
+These `.dxa` archives go in `sdmc:/switch/dxx-rebirth-data/d1/` next to the retail data. They are optional and independent of the music packs above. Downloads are from the [RHH-Ports Descent addons](https://github.com/JeodC/RHH-Ports/tree/main/ports/released/descent-1-2/addons/descent/other) tree used with D1X-Rebirth.
+
+| Add-on | Download | Notes |
+| --- | --- | --- |
+| PlayStation intro and briefing movies | [d1x-psx-movies.dxa.001](https://github.com/JeodC/RHH-Ports/blob/main/ports/released/descent-1-2/addons/descent/other/d1x-psx-movies.dxa.001) and [.002](https://github.com/JeodC/RHH-Ports/blob/main/ports/released/descent-1-2/addons/descent/other/d1x-psx-movies.dxa.002) | Join the parts before use (see below). |
+| PlayStation briefing voiceovers | [d1x-psx-briefing-audio.dxa](https://github.com/JeodC/RHH-Ports/blob/main/ports/released/descent-1-2/addons/descent/other/d1x-psx-briefing-audio.dxa) | Used when a text briefing runs. Some message numbers have no clip in this pack. |
+| High-resolution menus and fonts | [d1xr-hires.dxa](https://github.com/JeodC/RHH-Ports/blob/main/ports/released/descent-1-2/addons/descent/other/d1xr-hires.dxa) | Mac-style hi-res UI assets. |
+| Widescreen menu backgrounds | [d1xr-ws-menus.dxa](https://github.com/JeodC/RHH-Ports/blob/main/ports/released/descent-1-2/addons/descent/other/d1xr-ws-menus.dxa) | High-resolution title and briefing screens. |
+
+The movies archive is split for GitHub. Join the parts into a single `.dxa` that Rebirth can mount:
+
+```sh
+cat d1x-psx-movies.dxa.001 d1x-psx-movies.dxa.002 > d1x-psx-movies.dxa
+```
+
+Copy only the combined `d1x-psx-movies.dxa` to the SD card. Rebirth mounts archives whose names end in `.dxa`; the `.001` / `.002` pieces alone are ignored.
+
+When the movies are present, they play instead of the static title screens and instead of the level 1 text briefing. Without the movies, those screens come from `d1xr-ws-menus.dxa` or the retail HOG, and briefing voiceovers come from `d1x-psx-briefing-audio.dxa` when that pack is installed. You can keep the hi-res menu packs with or without the movies.
 
 
 ## Multiplayer
