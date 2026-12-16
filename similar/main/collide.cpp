@@ -2202,7 +2202,7 @@ void apply_damage_to_player(object &playerobj, const icobjptridx_t killer, const
 			if (damage_percent >= 1.0f) {
 				duration += 8 * (damage_percent - 1.0f);
 			}
-			con_printf(CON_NORMAL, "damage = %.2f, freq = %.2f, amp = %.2f, duration = %d", damage_percent, freq, amp, duration);
+			con_printf(CON_DEBUG, "damage = %.2f, freq = %.2f, amp = %.2f, duration = %d", damage_percent, freq, amp, duration);
 			rumble_left_low(freq, amp, duration);
 			rumble_right_low(freq, amp, duration);
 		}
