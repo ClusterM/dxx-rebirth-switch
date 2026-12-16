@@ -142,6 +142,10 @@ struct control_info : ::dcx::control_info,
 #if DXX_BUILD_DESCENT == 2
 	using typename state_control_info::state_controls_t;
 #endif
+#ifdef __SWITCH__
+	bool weapon_wheel_uses_sticks;
+	bool weapon_wheel_paused;
+#endif
 };
 
 extern control_info Controls;
@@ -163,6 +167,7 @@ constexpr std::integral_constant<unsigned, 60> MAX_CONTROLS{};		// there are act
 #endif
 void kconfig_read_controls(control_info &, const d_event &event, int automap_flag);
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+void kconfig_release_stick_buttons(control_info &Controls);
 bool kconfig_joystick_button_moves(unsigned button);
 #endif
 }

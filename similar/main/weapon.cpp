@@ -938,6 +938,53 @@ void do_secondary_weapon_select(player_info &player_info, secondary_weapon_index
 #endif
 	select_secondary_weapon(player_info, weapon_name, weapon_num, 1);
 }
+
+#ifdef __SWITCH__
+bool weapon_wheel_has_primary(const player_info &player, const primary_weapon_index weapon)
+{
+#if DXX_BUILD_DESCENT == 2
+	const auto effective_laser = get_mapped_weapon_index(player, primary_weapon_index::laser);
+	if (weapon == primary_weapon_index::super_laser || weapon == primary_weapon_index::laser)
+		return weapon == effective_laser && has_weapon(player_has_primary_weapon(player, primary_weapon_index::laser));
+#else
+	if (PCSharePig && underlying_value(weapon) >= 3)
+		return false;
+#endif
+	return has_weapon(player_has_primary_weapon(player, weapon));
+}
+
+void weapon_wheel_select(player_info &player, const primary_weapon_index weapon)
+{
+#if DXX_BUILD_DESCENT == 1
+	do_primary_weapon_select(player, weapon);
+#else
+	if (!weapon_wheel_has_primary(player, weapon))
+	{
+		HUD_init_message(HM_DEFAULT, "%s %s!", TXT_DONT_HAVE, PRIMARY_WEAPON_NAMES(weapon));
+		digi_play_sample(sound_effect::SOUND_BAD_SELECTION, F1_0);
+		return;
+	}
+	const auto selected = weapon == primary_weapon_index::super_laser ? primary_weapon_index::laser : weapon;
+	select_primary_weapon(player, PRIMARY_WEAPON_NAMES(selected), selected, 1);
+#endif
+}
+
+void weapon_wheel_select(player_info &player, const secondary_weapon_index weapon)
+{
+#if DXX_BUILD_DESCENT == 1
+	do_secondary_weapon_select(player, weapon);
+#else
+	const auto name = SECONDARY_WEAPON_NAMES(weapon);
+	if (player_has_secondary_weapon(player, weapon) == has_secondary_weapon_result::absent)
+	{
+		HUD_init_message(HM_DEFAULT, "%s %s%s", TXT_HAVE_NO, name, TXT_SX);
+		digi_play_sample(sound_effect::SOUND_BAD_SELECTION, F1_0);
+		return;
+	}
+	select_secondary_weapon(player, name, weapon, 1);
+#endif
+}
+#endif
 }
 
 namespace {

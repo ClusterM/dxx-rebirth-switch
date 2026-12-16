@@ -116,6 +116,7 @@ extern int num_controllers;
 bool switch_controller_button_down(const d_event &, SDL_GameControllerButton);
 bool switch_controller_button_held(SDL_GameControllerButton);
 bool switch_controller_horizontal_held(bool left);
+std::array<int, 4> switch_controller_stick_axes();
 bool switch_controller_take_reset();
 bool switch_controller_reordering();
 #endif

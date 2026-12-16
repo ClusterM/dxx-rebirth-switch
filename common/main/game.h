@@ -37,7 +37,18 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include <tuple>
 #include <utility>
 
+#if defined(__SWITCH__) && defined(DXX_BUILD_DESCENT)
+#include "weapon-wheel.h"
+#endif
+
 namespace dcx {
+
+class pause_game_world_time
+{
+public:
+	pause_game_world_time();
+	~pause_game_world_time();
+};
 
 enum class game_mode_flag : uint16_t
 {
@@ -286,6 +297,12 @@ namespace dsx {
 
 struct game_window final : window
 {
+#ifdef __SWITCH__
+	weapon_wheel wheel;
+	std::optional<::dcx::pause_game_world_time> wheel_pause;
+	void cancel_weapon_wheel();
+	void update_weapon_wheel();
+#endif
 	using window::window;
 	virtual window_event_result event_handler(const d_event &) override;
 };
@@ -321,13 +338,6 @@ struct d_level_unique_seismic_state
 #endif
 
 namespace dcx {
-
-class pause_game_world_time
-{
-public:
-	pause_game_world_time();
-	~pause_game_world_time();
-};
 
 enum class cockpit_mode_t : uint8_t
 {

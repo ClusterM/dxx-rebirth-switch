@@ -156,6 +156,12 @@ enum class player_config_joystick_index : std::size_t
 
 namespace dsx {
 
+#ifdef __SWITCH__
+inline constexpr std::array<uint8_t, 2> default_weapon_wheel_buttons{{
+	SDL_CONTROLLER_BUTTON_LEFTSTICK, SDL_CONTROLLER_BUTTON_RIGHTSTICK,
+}};
+#endif
+
 struct player_config : prohibit_void_ptr<>
 {
 	ubyte ControlType;
@@ -186,6 +192,10 @@ struct player_config : prohibit_void_ptr<>
 	enumerated_array<int, 6, player_config_joystick_index> JoystickSpeed;
 #if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
 	switch_accelerometer_config Accelerometer;
+#endif
+#ifdef __SWITCH__
+	std::array<uint8_t, 2> WeaponWheelButtons{default_weapon_wheel_buttons};
+	bool PauseInWeaponWheel{};
 #endif
 	ubyte MouseFlightSim;
 	enumerated_array<int, 6, player_config_mouse_index> MouseSens;

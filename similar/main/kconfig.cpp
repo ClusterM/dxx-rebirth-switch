@@ -122,6 +122,13 @@ namespace {
 #if SDL_MAJOR_VERSION == 2
 // GameController axis-as-button indices for use in default key settings
 constexpr unsigned GC_AXIS_BUTTON(unsigned axis_id) { return SDL_CONTROLLER_BUTTON_MAX + (axis_id * 2); }
+#ifdef __SWITCH__
+constexpr bool is_stick_direction_button(unsigned button)
+{
+	return button >= GC_AXIS_BUTTON(SDL_CONTROLLER_AXIS_LEFTX) &&
+		button < GC_AXIS_BUTTON(SDL_CONTROLLER_AXIS_TRIGGERLEFT);
+}
+#endif
 #endif
 #endif
 
@@ -709,13 +716,15 @@ constexpr enumerated_array<uint8_t, MAX_CONTROLS, dxx_kconfig_ui_kc_joystick> De
 	settings[joystick::automap] = SDL_CONTROLLER_BUTTON_START;
 	settings[joystick::btn_slide_up] = SDL_CONTROLLER_BUTTON_LEFTSHOULDER;
 	settings[joystick::btn_slide_down] = GC_AXIS_BUTTON(SDL_CONTROLLER_AXIS_TRIGGERLEFT);
-	settings[joystick::btn_bank_left] = SDL_CONTROLLER_BUTTON_DPAD_LEFT;
-	settings[joystick::btn_bank_right] = SDL_CONTROLLER_BUTTON_DPAD_RIGHT;
-	settings[joystick::cycle_primary] = SDL_CONTROLLER_BUTTON_DPAD_UP;
-	settings[joystick::cycle_secondary] = SDL_CONTROLLER_BUTTON_DPAD_DOWN;
+	settings[joystick::btn_bank_left] = 0xff;
+	settings[joystick::btn_bank_right] = 0xff;
+	settings[joystick::cycle_primary] = SDL_CONTROLLER_BUTTON_DPAD_LEFT;
+	settings[joystick::cycle_secondary] = SDL_CONTROLLER_BUTTON_DPAD_RIGHT;
+	settings[joystick::slide_ud] = switch_accelerometer_ay;
+	settings[joystick::bank] = switch_accelerometer_ax;
 #if DXX_BUILD_DESCENT == 2
-	settings[joystick::headlight] = SDL_CONTROLLER_BUTTON_LEFTSTICK;
-	settings[joystick::energy_to_shield] = SDL_CONTROLLER_BUTTON_RIGHTSTICK;
+	settings[joystick::headlight] = SDL_CONTROLLER_BUTTON_DPAD_UP;
+	settings[joystick::energy_to_shield] = SDL_CONTROLLER_BUTTON_DPAD_DOWN;
 #endif
 #endif
 	return settings;
@@ -799,6 +808,13 @@ static_assert(
 static enumerated_array<kc_mitem, std::size(kc_keyboard), dxx_kconfig_ui_kc_keyboard> kcm_keyboard;
 #if DXX_MAX_JOYSTICKS
 static enumerated_array<kc_mitem, std::size(kc_joystick), dxx_kconfig_ui_kc_joystick> kcm_joystick;
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+constexpr std::array<dxx_kconfig_ui_kc_joystick, 2> weapon_wheel_items{{
+	dxx_kconfig_ui_kc_joystick::weapon_wheel, dxx_kconfig_ui_kc_joystick::weapon_wheel_2,
+}};
+// Keep the old Menu slots in the binary profile and store wheel buttons in the PLX.
+constexpr auto joystick_profile_items = static_cast<unsigned>(weapon_wheel_items.front());
+#endif
 #endif
 static enumerated_array<kc_mitem, std::size(kc_mouse), dxx_kconfig_ui_kc_mouse> kcm_mouse;
 static std::array<kc_mitem, std::size(kc_rebirth)> kcm_rebirth;
@@ -1222,14 +1238,18 @@ static void kc_reset_to_defaults(kc_menu &menu)
 #if DXX_MAX_JOYSTICKS
 	else if (menu.items == kc_joystick)
 	{
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+		reset_mitem_values(kcm_joystick, DefaultKeySettingsGameController);
+		for (const auto &[item, button] : zip(weapon_wheel_items, default_weapon_wheel_buttons))
+			kcm_joystick[item].value = button;
+#else
 #if SDL_MAJOR_VERSION == 2
 		if (num_controllers)
-		{
 			reset_mitem_values(kcm_joystick, DefaultKeySettingsGameController);
-			return;
-		}
+		else
 #endif
-		reset_mitem_values(kcm_joystick, DefaultKeySettings.Joystick);
+			reset_mitem_values(kcm_joystick, DefaultKeySettings.Joystick);
+#endif
 	}
 #endif
 	else if (menu.items == kc_mouse)
@@ -1439,12 +1459,22 @@ window_event_result kc_menu::event_handler(const d_event &event)
 			kconfig_draw(*this);
 			break;
 		case event_type::window_close:
+		{
 			// Update save values...
 			for (auto &&[kcm, setting] : zip(kcm_keyboard, PlayerCfg.KeySettings.Keyboard))
 				setting = kcm.value;
 #if DXX_MAX_JOYSTICKS
-			for (auto &&[kcm, setting] : zip(kcm_joystick, PlayerCfg.KeySettings.Joystick))
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+			const auto joystick_items = std::span{kcm_joystick.data(), joystick_profile_items};
+#else
+			auto &joystick_items = kcm_joystick;
+#endif
+			for (auto &&[kcm, setting] : zip(joystick_items, PlayerCfg.KeySettings.Joystick))
 				setting = kcm.value;
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+			for (const auto &[item, button] : zip(weapon_wheel_items, PlayerCfg.WeaponWheelButtons))
+				button = kcm_joystick[item].value;
+#endif
 #endif
 
 			for (auto &&[kcm, setting] : zip(kcm_mouse, PlayerCfg.KeySettings.Mouse))
@@ -1452,6 +1482,7 @@ window_event_result kc_menu::event_handler(const d_event &event)
 			for (auto &&[kcm, setting] : zip(kcm_rebirth, PlayerCfg.KeySettingsRebirth))
 				setting = kcm.value;
 			return window_event_result::ignored;	// continue closing
+		}
 		default:
 			return window_event_result::ignored;
 	}
@@ -1561,6 +1592,11 @@ static void kc_change_joybutton( kc_menu &menu,const d_event &event, kc_mitem &m
 
 	assert(event.type == event_type::joystick_button_down);
 	button = event_joystick_get_button(event);
+#ifdef __SWITCH__
+	if (menu.items == kc_joystick && is_stick_direction_button(button) &&
+		std::ranges::find(weapon_wheel_items, static_cast<dxx_kconfig_ui_kc_joystick>(menu.citem)) != weapon_wheel_items.end())
+		return;
+#endif
 
 	kc_set_exclusive_binding(menu, mitem, kc_type::joy_button, button);
 }
@@ -1646,6 +1682,10 @@ static void input_button_matched(control_info &Controls, const kc_item& item, in
 	}
 	else
 	{
+#ifdef __SWITCH__
+		if (Controls.weapon_wheel_paused)
+			return;
+#endif
 		if (item.ci_count_ptr != NULL && down)
 			Controls.state.*item.ci_count_ptr += 1;
 	}
@@ -1758,6 +1798,13 @@ static unsigned release_pitch_lock()
 namespace dsx {
 
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+void kconfig_release_stick_buttons(control_info &Controls)
+{
+	for (const auto &[kc, kcm] : zip(kc_joystick, kcm_joystick))
+		if (kc.type == kc_type::joy_button && kc.state_bit && is_stick_direction_button(kcm.value))
+			input_button_matched(Controls, kc, false);
+}
+
 bool kconfig_joystick_button_moves(const unsigned button)
 {
 	using state = control_info::state_controls_t;
@@ -1806,7 +1853,11 @@ void kconfig_read_controls(control_info &Controls, const d_event &event, int aut
 						if (kcm.value == key)
 							input_button_matched(Controls, kc, event.type == event_type::key_command);
 					}
-			if (!automap_flag && event.type == event_type::key_command)
+			if (!automap_flag && event.type == event_type::key_command
+#ifdef __SWITCH__
+				&& !Controls.weapon_wheel_paused
+#endif
+			)
 				for (uint_fast32_t i = 0, j = 0; i < 28; i += 3, j++)
 					if (kcm_rebirth[i].value == key)
 					{
@@ -1823,6 +1874,10 @@ void kconfig_read_controls(control_info &Controls, const d_event &event, int aut
 				break;
 			{
 				const auto &&button = event_joystick_get_button(event);
+#ifdef __SWITCH__
+				if (Controls.weapon_wheel_uses_sticks && is_stick_direction_button(button))
+					break;
+#endif
 				if (button < 255)
 				{
 					for (auto &&[kc, kcm] : zip(kc_joystick, kcm_joystick))
@@ -1830,7 +1885,11 @@ void kconfig_read_controls(control_info &Controls, const d_event &event, int aut
 						if (kc.type == kc_type::joy_button && kcm.value == button)
 							input_button_matched(Controls, kc, event.type == event_type::joystick_button_down);
 					}
-			if (!automap_flag && event.type == event_type::joystick_button_down)
+			if (!automap_flag && event.type == event_type::joystick_button_down
+#ifdef __SWITCH__
+				&& !Controls.weapon_wheel_paused
+#endif
+			)
 				for (uint_fast32_t i = 1, j = 0; i < 29; i += 3, j++)
 					if (kcm_rebirth[i].value == button)
 					{
@@ -1853,7 +1912,11 @@ void kconfig_read_controls(control_info &Controls, const d_event &event, int aut
 						if (kc.type == kc_type::mouse_button && kcm.value == button)
 							input_button_matched(Controls, kc, event.type == event_type::mouse_button_down);
 					}
-			if (!automap_flag && event.type == event_type::mouse_button_down)
+			if (!automap_flag && event.type == event_type::mouse_button_down
+#ifdef __SWITCH__
+				&& !Controls.weapon_wheel_paused
+#endif
+			)
 				for (uint_fast32_t i = 2, j = 0; i < 30; i += 3, j++)
 					if (kcm_rebirth[i].value == button)
 					{
@@ -1966,6 +2029,10 @@ void kconfig_end_loop(control_info &Controls, const fix frametime)
 	std::array<fix, JOY_MAX_AXES> joy_axis{};
 	for (auto &&[i, o, raw_joy_axis] : enumerate(zip(joy_axis, Controls.raw_joy_axis)))
 	{
+#ifdef __SWITCH__
+		if (Controls.weapon_wheel_uses_sticks && i <= SDL_CONTROLLER_AXIS_RIGHTY)
+			continue;
+#endif
 #ifdef dxx_kconfig_ui_kc_joystick_turn
 		convert_raw_joy_axis(o, raw_joy_axis, dxx_kconfig_ui_kc_joystick_turn, player_config_joystick_index::turn_lr, i); // Turn L/R
 #endif
@@ -2183,6 +2250,13 @@ void kc_set_controls()
 		}
 		kcm.oldvalue = kcm.value = value;
 	}
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+	for (const auto &[item, button] : zip(weapon_wheel_items, PlayerCfg.WeaponWheelButtons))
+	{
+		auto &kcm = kcm_joystick[item];
+		kcm.oldvalue = kcm.value = button;
+	}
+#endif
 #endif
 
 	for (auto &&[kcm, kc, setting] : zip(kcm_mouse, kc_mouse, PlayerCfg.KeySettings.Mouse))
