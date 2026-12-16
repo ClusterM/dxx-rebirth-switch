@@ -55,6 +55,9 @@ namespace dsx {
 void DropBuddyMarker(object &objp);
 void InitMarkerInput();
 window_event_result MarkerInputMessage(int key, control_info &Controls);
+#ifdef __SWITCH__
+bool do_switch_marker_menu();
+#endif
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
 void switch_edit_marker_message();
 #endif

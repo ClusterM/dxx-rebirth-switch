@@ -19,6 +19,9 @@ int mix_play_music(const char *, int);
 int mix_play_file(const char *, int, void (*)());
 void mix_set_music_volume(int);
 void mix_stop_music();
+#ifdef __SWITCH__
+void mix_stop_music_without_callback();
+#endif
 void mix_pause_music();
 void mix_resume_music();
 void mix_pause_resume_music();
