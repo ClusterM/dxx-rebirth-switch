@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <ranges>
+#include <string_view>
 
 #include <SDL.h>
 #include <SDL_version.h>
@@ -413,6 +414,36 @@ static int key_ismodlck(int keycode)
 	}
 }
 
+#if defined(__SWITCH__) && SDL_MAJOR_VERSION == 2
+// USB HID sends scancodes, not SDL_TEXTINPUT. Starting SDL text input
+// would open the software keyboard and stop polling both USB devices.
+// Translate the Switch SDL driver's default US keymap for legacy text fields.
+static SDL_Keycode usb_key_character(const SDL_Keysym &key)
+{
+	const auto sym = key.sym;
+	const auto mod = key.mod;
+	if (mod & (KMOD_CTRL | KMOD_ALT | KMOD_GUI))
+		return 0;
+	const bool shift = mod & KMOD_SHIFT;
+	if (sym >= 'a' && sym <= 'z')
+		return (shift != !!(mod & KMOD_CAPS)) ? sym - 'a' + 'A' : sym;
+	if (sym >= SDLK_KP_1 && sym <= SDLK_KP_9)
+		return mod & KMOD_NUM ? '1' + sym - SDLK_KP_1 : 0;
+	if (sym == SDLK_KP_0 || sym == SDLK_KP_PERIOD)
+		return mod & KMOD_NUM ? (sym == SDLK_KP_0 ? '0' : '.') : 0;
+	if (shift && sym > 0 && sym < 128)
+	{
+		constexpr std::string_view plain{"`1234567890-=[]\\;',./"};
+		constexpr std::string_view shifted{"~!@#$%^&*()_+{}|:\"<>?"};
+		static_assert(plain.size() == shifted.size());
+		const auto pos = plain.find(static_cast<char>(sym));
+		if (pos != plain.npos)
+			return shifted[pos];
+	}
+	return sym;
+}
+#endif
+
 }
 
 unsigned char key_ascii()
@@ -498,6 +529,8 @@ window_event_result key_handler(const SDL_KeyboardEvent *const kevent)
 	{
 #if SDL_MAJOR_VERSION == 1
 		const auto sym = kevent->keysym.unicode;
+#elif defined(__SWITCH__)
+		const auto sym = usb_key_character(kevent->keysym);
 #elif SDL_MAJOR_VERSION == 2
 		const auto sym = kevent->keysym.sym;
 #endif
