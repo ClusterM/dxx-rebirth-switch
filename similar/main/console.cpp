@@ -22,6 +22,7 @@
 #include "window.h"
 #include "event.h"
 #include "console.h"
+#include "switch-nxlink.h"
 #include "args.h"
 #include "gr.h"
 #include "physfsx.h"
@@ -150,6 +151,9 @@ static void con_scrub_markup(const std::span<char> buffer)
 
 static void con_print_file(const char *const buffer)
 {
+#ifdef __SWITCH__
+	switch_nxlink_log(buffer);
+#endif
 	char buf[1024];
 #if !DXX_CONSOLE_SHOW_TIME_STDOUT
 #ifndef _WIN32
