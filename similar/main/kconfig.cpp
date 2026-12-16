@@ -1748,6 +1748,27 @@ static unsigned release_pitch_lock()
 
 namespace dsx {
 
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+bool kconfig_joystick_button_moves(const unsigned button)
+{
+	using state = control_info::state_controls_t;
+	constexpr uint8_t state::*movement_controls[]{
+		&state::accelerate, &state::reverse,
+		&state::slide_on, &state::btn_slide_left, &state::btn_slide_right,
+		&state::btn_slide_up, &state::btn_slide_down,
+		&state::bank_on, &state::btn_bank_left, &state::btn_bank_right,
+#if DXX_BUILD_DESCENT == 2
+		&state::afterburner,
+#endif
+	};
+	for (const auto &[kc, kcm] : zip(kc_joystick, kcm_joystick))
+		if (kc.type == kc_type::joy_button && kc.state_bit && kcm.value == button &&
+			std::ranges::find(movement_controls, kc.ci_state_ptr) != std::end(movement_controls))
+			return true;
+	return false;
+}
+#endif
+
 void kconfig_read_controls(control_info &Controls, const d_event &event, int automap_flag)
 {
 	static fix64 mouse_delta_time = 0;

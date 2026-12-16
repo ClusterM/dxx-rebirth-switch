@@ -162,6 +162,9 @@ constexpr std::integral_constant<unsigned, 50> MAX_CONTROLS{};
 constexpr std::integral_constant<unsigned, 60> MAX_CONTROLS{};		// there are actually 48, so this leaves room for more
 #endif
 void kconfig_read_controls(control_info &, const d_event &event, int automap_flag);
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+bool kconfig_joystick_button_moves(unsigned button);
+#endif
 }
 namespace dcx {
 extern fix Cruise_speed;
