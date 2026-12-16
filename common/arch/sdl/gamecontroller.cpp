@@ -103,6 +103,7 @@ constexpr unsigned GC_NUM_BUTTONS = SDL_CONTROLLER_BUTTON_MAX;
 constexpr unsigned GC_NUM_AXES = SDL_CONTROLLER_AXIS_MAX;
 constexpr unsigned GC_NUM_VIRTUAL_BUTTONS = GC_NUM_BUTTONS + (2 * GC_NUM_AXES);
 constexpr unsigned GC_AXIS_BUTTON_START = GC_NUM_BUTTONS;
+constexpr int gc_axis_button_deadzone = 38; // About 30% of the stick's range.
 
 #ifdef __SWITCH__
 // The Switch portlib's built-in mapping orders the face buttons by position.
@@ -478,9 +479,8 @@ window_event_result gc_axisbutton_handler(const SDL_ControllerAxisEvent *const c
 	const auto old_value = gc_axis_values[axis];
 	const auto new_raw = cae->value / 256;  // Scale to -128..127
 
-	const int deadzone = 38;  // ~30% deadzone
-	auto prev_value = apply_deadzone(old_value, deadzone);
-	auto new_value = apply_deadzone(new_raw, deadzone);
+	auto prev_value = apply_deadzone(old_value, gc_axis_button_deadzone);
+	auto new_value = apply_deadzone(new_raw, gc_axis_button_deadzone);
 
 	window_event_result highest_result{window_event_result::ignored};
 
@@ -549,6 +549,18 @@ bool switch_controller_button_down(const d_event &event, const SDL_GameControlle
 	return event.type == event_type::joystick_button_down && event_joystick_get_button(event) == button;
 }
 
+bool switch_controller_button_held(const SDL_GameControllerButton button)
+{
+	return switch_buttons[button];
+}
+
+bool switch_controller_horizontal_held(const bool left)
+{
+	const auto x = apply_deadzone(gc_axis_values[SDL_CONTROLLER_AXIS_LEFTX], gc_axis_button_deadzone);
+	return left ? x < 0 || switch_controller_button_held(SDL_CONTROLLER_BUTTON_DPAD_LEFT)
+		: x > 0 || switch_controller_button_held(SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
+}
+
 bool switch_controller_take_reset()
 {
 	if (!switch_back_window || switch_back_window != window_get_front())
@@ -564,12 +576,14 @@ bool switch_controller_reordering()
 
 #endif
 
+unsigned gamecontroller_menu_key(const unsigned button)
+{
+	return button < gc_key_map.size() ? gc_key_map[button] : 0;
+}
+
 bool gamecontroller_translate_menu_key(const unsigned button)
 {
-	if (button >= gc_key_map.size())
-		return false;
-	auto key = gc_key_map[button];
-	if (key)
+	if (const auto key = gamecontroller_menu_key(button))
 	{
 		event_keycommand_send(key);
 		return true;

@@ -235,13 +235,23 @@ static fix64 newdemo_single_frame_time;
 
 static void update_vcr_state(void)
 {
-	if ((keyd_pressed[KEY_LSHIFT] || keyd_pressed[KEY_RSHIFT]) && keyd_pressed[KEY_RIGHT] && d_tick_step)
+	auto shift = keyd_pressed[KEY_LSHIFT] || keyd_pressed[KEY_RSHIFT];
+	auto ctrl = keyd_pressed[KEY_LCTRL] || keyd_pressed[KEY_RCTRL];
+	auto right = keyd_pressed[KEY_RIGHT] != 0;
+	auto left = keyd_pressed[KEY_LEFT] != 0;
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+	shift |= switch_controller_button_held(SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
+	ctrl |= switch_controller_button_held(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
+	right |= switch_controller_horizontal_held(false);
+	left |= switch_controller_horizontal_held(true);
+#endif
+	if (shift && right && d_tick_step)
 		Newdemo_vcr_state = ND_STATE_FASTFORWARD;
-	else if ((keyd_pressed[KEY_LSHIFT] || keyd_pressed[KEY_RSHIFT]) && keyd_pressed[KEY_LEFT] && d_tick_step)
+	else if (shift && left && d_tick_step)
 		Newdemo_vcr_state = ND_STATE_REWINDING;
-	else if (!(keyd_pressed[KEY_LCTRL] || keyd_pressed[KEY_RCTRL]) && keyd_pressed[KEY_RIGHT] && ((GameTime64 - newdemo_single_frame_time) >= F1_0) && d_tick_step)
+	else if (!ctrl && right && ((GameTime64 - newdemo_single_frame_time) >= F1_0) && d_tick_step)
 		Newdemo_vcr_state = ND_STATE_ONEFRAMEFORWARD;
-	else if (!(keyd_pressed[KEY_LCTRL] || keyd_pressed[KEY_RCTRL]) && keyd_pressed[KEY_LEFT] && ((GameTime64 - newdemo_single_frame_time) >= F1_0) && d_tick_step)
+	else if (!ctrl && left && ((GameTime64 - newdemo_single_frame_time) >= F1_0) && d_tick_step)
 		Newdemo_vcr_state = ND_STATE_ONEFRAMEBACKWARD;
 	else if ((Newdemo_vcr_state == ND_STATE_FASTFORWARD) || (Newdemo_vcr_state == ND_STATE_REWINDING))
 		Newdemo_vcr_state = ND_STATE_PLAYBACK;
@@ -729,6 +739,27 @@ static window_event_result HandleDemoKey(int key)
 
 	return window_event_result::handled;
 }
+
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+static window_event_result handle_demo_controller(const d_event &event)
+{
+	const int key = gamecontroller_menu_key(event_joystick_get_button(event));
+	switch (key)
+	{
+		case KEY_UP:
+		case KEY_DOWN:
+		case KEY_LEFT:
+		case KEY_RIGHT:
+		{
+			const auto shift = switch_controller_button_held(SDL_CONTROLLER_BUTTON_LEFTSHOULDER) ? KEY_SHIFTED : 0;
+			const auto ctrl = switch_controller_button_held(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) ? KEY_CTRLED : 0;
+			return HandleDemoKey(key | shift | ctrl);
+		}
+		default:
+			return window_event_result::ignored;
+	}
+}
+#endif
 
 #if DXX_BUILD_DESCENT == 2
 //switch a cockpit window to the next function
@@ -2214,6 +2245,8 @@ window_event_result ReadControls(const d_level_shared_robot_info_state &LevelSha
 #endif
 		if (Endlevel_sequence != endlevel_sequence::off && (button == SDL_CONTROLLER_BUTTON_A || button == SDL_CONTROLLER_BUTTON_B))
 			return HandleEndlevelKey(KEY_ESC);
+		if (Endlevel_sequence == endlevel_sequence::off && Newdemo_state == ND_STATE_PLAYBACK)
+			return handle_demo_controller(event);
 	}
 #endif
 
