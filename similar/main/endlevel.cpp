@@ -87,6 +87,10 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "d_range.h"
 #include <iterator>
 
+#ifdef __SWITCH__
+#include "switch-controller.h"
+#endif
+
 using std::min;
 using std::max;
 
@@ -872,6 +876,14 @@ window_event_result do_endlevel_frame(const d_level_shared_robot_info_state &Lev
 				}
 
 				digi_link_sound_to_pos(sound_effect::SOUND_BIG_ENDLEVEL_EXPLOSION, exit_segp, sidenum_t::WLEFT, mine_side_exit_point, 0, i2f(3)/4);
+
+#ifdef __SWITCH__
+				// The last big boom
+				rumble_left_low(150.0f, 1.0f, 2000, 0.05f);
+				rumble_right_low(155.0f, 1.0f, 2000, 0.05f);
+				rumble_left_high(200.0f, 1.0f, 2000, 0.05f);
+				rumble_right_high(190.0f, 1.0f, 2000, 0.05f);
+#endif
 			}
 		}
 
@@ -891,6 +903,17 @@ window_event_result do_endlevel_frame(const d_level_shared_robot_info_state &Lev
 					digi_link_sound_to_pos( sound_effect::SOUND_TUNNEL_EXPLOSION, segnum, sidenum_t::WLEFT, tpnt, 0, F1_0 );
 					sound_count=0;
 				}
+#ifdef __SWITCH__
+				// Boom, boom, boom, boom, boom, boom, boom, boom...
+				static uint8_t rumble_count = 0;
+				if (rumble_count++ % 2) {
+					rumble_left_low(150.0f, 1.0f, 200);
+					rumble_left_high(200.0f, 1.0f, 250);
+				} else {
+					rumble_right_low(150.0f, 1.0f, 200);
+					rumble_right_high(200.0f, 1.0f, 250);
+				}
+#endif
 			}
 
 			explosion_wait1 = 0x2000 + d_rand()/4;

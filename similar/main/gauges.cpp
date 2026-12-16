@@ -62,6 +62,9 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #endif
 #include "args.h"
 #include "vclip.h"
+#ifdef __SWITCH__
+#include "switch-controller.h"
+#endif
 #include "compiler-range_for.h"
 #include "d_levelstate.h"
 #include <utility>
@@ -1155,7 +1158,32 @@ void play_homing_warning(const player_info &player_info)
 			Last_warning_beep_time = {GameTime64};
 			digi_play_sample( sound_effect::SOUND_HOMING_WARNING, F1_0 );
 		}
+#ifdef __SWITCH__
+		// Beep rate is 1 at the far clamp and 8 when the missile is closest.
+		if (Game_wind && window_get_front() == Game_wind)
+		{
+			const auto rate = static_cast<float>(F1_0) / static_cast<float>(beep_delay);
+			const auto min_freq = 500.0f;
+			const auto max_freq = 600.0f;
+			const auto freq = min_freq + (rate - 1.f) * (max_freq - min_freq) / 7.0f;
+			const auto min_amp = 0.1f;
+			const auto max_amp = 1.0f;
+			const auto amp = min_amp + (rate - 1.f) * (max_amp - min_amp) / 7.0f;
+			rumble_left_high(freq, amp, 0);
+			rumble_right_high(freq, amp, 0);
+		}
+		else {
+			rumble_left_high(0, 0, 0);
+			rumble_right_high(0, 0, 0);
+		}
+#endif
 	}
+#ifdef __SWITCH__
+	else {
+		rumble_left_high(0, 0, 0);
+		rumble_right_high(0, 0, 0);
+	}
+#endif
 }
 
 }
