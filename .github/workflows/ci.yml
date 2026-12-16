@@ -43,11 +43,11 @@ jobs:
     with:
       publish_artifacts: ${{ github.event_name == 'push' || (github.event_name != 'pull_request' && inputs.publish_artifacts) }}
 
-  macos:
-   name: Package MacOS
-   uses: ./.github/workflows/package-macos.yml
-   with:
-     publish_artifacts: ${{ github.event_name == 'push' || (github.event_name != 'pull_request' && inputs.publish_artifacts) }}
+  # macos:
+  #  name: Package MacOS
+  #  uses: ./.github/workflows/package-macos.yml
+  #  with:
+  #    publish_artifacts: ${{ github.event_name == 'push' || (github.event_name != 'pull_request' && inputs.publish_artifacts) }}
 
   switch:
     name: Package Switch
