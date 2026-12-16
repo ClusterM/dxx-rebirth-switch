@@ -153,6 +153,7 @@ constexpr const char *weapon_wheel_button_keys[]{"weapon_wheel_button1", "weapon
 #define HD_RUMBLE_TEXT "hd_rumble"
 #define VR_KIT_STEREOSCOPIC_3D_TEXT "vr_kit_stereoscopic_3d"
 #define VR_KIT_LENS_SPACING_TEXT "vr_kit_lens_spacing_px"
+#define VR_KIT_LENS_VERTICAL_TEXT "vr_kit_lens_vertical_offset_px"
 #define VR_KIT_DEPTH_TEXT "vr_kit_depth_percent"
 #define VR_KIT_OLED_TEXT "vr_kit_oled"
 #define VR_KIT_PANEL_TEXT "vr_kit_panel_profile"
@@ -504,12 +505,13 @@ static void read_player_dxx(const char *filename)
 					continue;
 				}
 				const bool vr_lens_spacing = !strcmp(line, VR_KIT_LENS_SPACING_TEXT);
+				const bool vr_lens_vertical = !strcmp(line, VR_KIT_LENS_VERTICAL_TEXT);
 				const bool vr_depth = !strcmp(line, VR_KIT_DEPTH_TEXT);
 				const bool vr_panel = !strcmp(line, VR_KIT_PANEL_TEXT);
 				const bool vr_distortion = !strcmp(line, VR_KIT_DISTORTION_TEXT);
 				const bool vr_edge_distortion = !strcmp(line, VR_KIT_EDGE_DISTORTION_TEXT);
 				const bool vr_world_scale = !strcmp(line, VR_KIT_WORLD_SCALE_TEXT);
-				if (vr_lens_spacing || vr_depth || vr_panel || vr_distortion || vr_edge_distortion || vr_world_scale)
+				if (vr_lens_spacing || vr_lens_vertical || vr_depth || vr_panel || vr_distortion || vr_edge_distortion || vr_world_scale)
 				{
 					int parsed;
 					const auto end = value + strlen(value);
@@ -519,6 +521,8 @@ static void read_player_dxx(const char *filename)
 						auto &calibration = PlayerCfg.VRKitCalibration;
 						if (vr_lens_spacing && (!parsed || (std::cmp_greater_equal(parsed, switch_vr_min_lens_spacing) && std::cmp_less_equal(parsed, switch_vr_max_lens_spacing))))
 							calibration.lens_spacing_px = parsed;
+						else if (vr_lens_vertical && parsed >= -switch_vr_max_lens_vertical_offset && parsed <= switch_vr_max_lens_vertical_offset)
+							calibration.lens_vertical_offset_px = parsed;
 						else if (vr_depth && parsed >= 0 && parsed <= 100)
 							calibration.depth_percent = parsed;
 						else if (vr_panel && parsed >= 0 && parsed <= underlying_value(switch_vr_panel_profile::oled))
@@ -987,6 +991,7 @@ static int write_player_dxx(const char *filename)
 		PHYSFSX_printf(fout, VR_KIT_STEREOSCOPIC_3D_TEXT "=%d\n", PlayerCfg.VRKitStereoscopic3D);
 		const auto &calibration = PlayerCfg.VRKitCalibration;
 		PHYSFSX_printf(fout, VR_KIT_LENS_SPACING_TEXT "=%u\n", static_cast<unsigned>(calibration.lens_spacing_px));
+		PHYSFSX_printf(fout, VR_KIT_LENS_VERTICAL_TEXT "=%d\n", calibration.lens_vertical_offset_px);
 		PHYSFSX_printf(fout, VR_KIT_DEPTH_TEXT "=%u\n", static_cast<unsigned>(calibration.depth_percent));
 		PHYSFSX_printf(fout, VR_KIT_PANEL_TEXT "=%u\n", static_cast<unsigned>(calibration.panel));
 		PHYSFSX_printf(fout, VR_KIT_DISTORTION_TEXT "=%d\n", calibration.distortion);

@@ -3777,10 +3777,7 @@ void show_HUD_names(const d_robot_info_array &Robot_info, grs_canvas &canvas, co
 				g3_project_point(player_point);
 				if (!(player_point.p3_flags & projection_flag::overflow))
 				{
-					fix x = player_point.p3_sx;
-#if defined(__SWITCH__) && DXX_USE_OGL
-					x += fl2f(switch_vr_projection_shift() * (canvas.cv_bitmap.bm_w * .5f));
-#endif
+					const fix x = player_point.p3_sx;
 					const fix y = player_point.p3_sy;
 					const fix dy = -fixmuldiv(fixmul(objp->size, Matrix_scale.y), i2f(canvas.cv_bitmap.bm_h) / 2, player_point.p3_vec.z);
 					const fix dx = fixmul(dy, grd_curscreen->sc_aspect);

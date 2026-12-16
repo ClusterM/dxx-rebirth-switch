@@ -1242,6 +1242,9 @@ void write_bmp(PHYSFS_File *const TGAFile, const unsigned w, const unsigned h)
 	const unsigned buffer_size_TGA = w * h * 3;
 	const auto buf = std::make_unique<uint8_t[]>(buffer_size_TGA);
 
+#if defined(__SWITCH__)
+	const scoped_switch_vr_screenshot composed_frame;
+#endif
 	glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, buf.get());
 	for (const auto pixel : xrange(w * h))
 		std::swap(buf[pixel * 3], buf[pixel * 3 + 2]);
