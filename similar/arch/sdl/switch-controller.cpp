@@ -634,6 +634,11 @@ void switch_flush_controller()
 	}
 }
 
+bool switch_controller_is_handheld()
+{
+	return active_slot && npad_ids[*active_slot] == HidNpadIdType_Handheld;
+}
+
 HidSixAxisSensorHandle switch_controller_sensor()
 {
 	if (!active_slot)

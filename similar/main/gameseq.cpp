@@ -60,6 +60,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "ai.h"
 #include "fuelcen.h"
 #include "switch.h"
+#include "switch-head-tracking.h"
 #include "digi.h"
 #include "gamesave.h"
 #include "scores.h"
@@ -1122,6 +1123,9 @@ void LoadLevel(int level_num,int page_in_textures)
 
 	gameseq_init_network_players(LevelSharedRobotInfoState.Robot_info, Objects);
 	p.restore(vmobjptr);
+#if defined(__SWITCH__) && DXX_USE_OGL
+	switch_head_tracking_center_on_next_sample();
+#endif
 }
 }
 

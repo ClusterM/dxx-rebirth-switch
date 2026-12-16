@@ -118,6 +118,7 @@ std::array<bool, GC_NUM_BUTTONS> switch_buttons{};
 const window *switch_back_window{};
 const window *switch_x_window{};
 bool switch_back_used{};
+bool switch_consume_plus_up{};
 #endif
 
 static const char *gc_button_name(int button)
@@ -538,6 +539,7 @@ void gamecontroller_flush()
 	switch_back_window = nullptr;
 	switch_x_window = nullptr;
 	switch_buttons = {};
+	switch_consume_plus_up = false;
 #endif
 	if (!num_controllers)
 		return;
@@ -566,6 +568,8 @@ window_event_result gc_button_handler(const SDL_ControllerButtonEvent *const cbe
 			return event_keycommand_send(KEY_ESC);
 		return window_event_result::handled;
 	}
+	if (button == SDL_CONTROLLER_BUTTON_START && !down && std::exchange(switch_consume_plus_up, false))
+		return window_event_result::handled;
 	if (button == SDL_CONTROLLER_BUTTON_X)
 		switch_x_window = down ? window_get_front() : nullptr;
 #endif
@@ -737,6 +741,11 @@ bool switch_controller_take_minus_combo()
 		return false;
 	switch_back_used = true;
 	return true;
+}
+
+void switch_controller_consume_plus_release()
+{
+	switch_consume_plus_up = true;
 }
 
 bool switch_controller_reordering()

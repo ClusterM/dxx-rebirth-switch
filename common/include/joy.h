@@ -118,6 +118,7 @@ bool switch_controller_button_held(SDL_GameControllerButton);
 bool switch_controller_horizontal_held(bool left);
 std::array<int, 4> switch_controller_stick_axes();
 bool switch_controller_take_minus_combo();
+void switch_controller_consume_plus_release();
 bool switch_controller_reordering();
 #endif
 #endif

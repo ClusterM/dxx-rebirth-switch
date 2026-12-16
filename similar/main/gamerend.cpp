@@ -53,6 +53,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "playsave.h"
 #include "automap.h"
 #include "switch-keyboard.h"
+#include "switch-head-tracking.h"
 #include "switch-vr.h"
 #include "mission.h"
 #include "gameseq.h"
@@ -413,7 +414,8 @@ static void render_countdown_gauge(grs_canvas &canvas)
 	}
 }
 
-static void game_draw_hud_stuff(const d_robot_info_array &Robot_info, grs_canvas &canvas, grs_canvas &view_canvas, const control_info &Controls)
+static void game_draw_hud_stuff(const d_robot_info_array &Robot_info, grs_canvas &canvas, grs_canvas &view_canvas, const control_info &Controls,
+	[[maybe_unused]] const vms_matrix *const head_rotation = nullptr)
 {
 	auto &Objects = LevelUniqueObjectState.Objects;
 	auto &vmobjptr = Objects.vmptr;
@@ -456,7 +458,16 @@ static void game_draw_hud_stuff(const d_robot_info_array &Robot_info, grs_canvas
 		Game_mode = Newdemo_game_mode;
 
 	auto &plrobj = get_local_plrobj();
-	draw_hud(Robot_info, canvas, view_canvas, plrobj, Controls, Game_mode);
+	{
+#if defined(__SWITCH__) && DXX_USE_OGL
+		const scoped_switch_vr_ship_hud hud{head_rotation};
+#endif
+		draw_hud(Robot_info, canvas, view_canvas, plrobj, Controls, Game_mode);
+	}
+#if defined(__SWITCH__) && DXX_USE_OGL
+	if (switch_vr_active() && switch_head_tracking_horizon_hint())
+		show_boxed_message(canvas, "Look toward the horizon to center");
+#endif
 
 	if (Newdemo_state == ND_STATE_PLAYBACK)
 		Game_mode = previous_game_mode;
@@ -780,7 +791,7 @@ uint8_t BigWindowSwitch;
 namespace {
 
 void render_game_view(const d_robot_info_array &Robot_info, grs_canvas &canvas, window_rendered_data &window,
-	[[maybe_unused]] const bool draw_names = true)
+	[[maybe_unused]] const bool draw_names = true, [[maybe_unused]] const vms_matrix *const head_rotation = nullptr)
 {
 #if defined(__SWITCH__) && DXX_USE_OGL
 	if (switch_vr_active())
@@ -792,7 +803,7 @@ void render_game_view(const d_robot_info_array &Robot_info, grs_canvas &canvas, 
 			const scoped_switch_vr_view view{eye};
 			const bool left = eye == switch_vr_view::left;
 			render_frame(canvas, left ? -eye_offset : eye_offset,
-				left ? left_window : window);
+				left ? left_window : window, head_rotation);
 			if (draw_names && Endlevel_sequence == endlevel_sequence::off)
 				show_HUD_names(Robot_info, canvas,
 					Newdemo_state == ND_STATE_PLAYBACK ? Newdemo_game_mode : Game_mode);
@@ -816,6 +827,7 @@ void render_game_view(const d_robot_info_array &Robot_info, grs_canvas &canvas, 
 void draw_game_frame(const d_robot_info_array &Robot_info, const control_info &Controls)
 {
 	int no_draw_hud{0};
+	const vms_matrix *head_rotation{};
 
 	gr_set_current_canvas(Screen_3d_window);
 	{
@@ -880,7 +892,13 @@ void draw_game_frame(const d_robot_info_array &Robot_info, const control_info &C
 		}
 #endif
 		window_rendered_data window;
-		render_game_view(Robot_info, canvas, window, !Rear_view && PlayerCfg.HudMode != HudType::Hidden);
+#if defined(__SWITCH__) && DXX_USE_OGL
+		if (switch_vr_active() && Viewer == ConsoleObject && !Rear_view &&
+			Endlevel_sequence == endlevel_sequence::off && Player_dead_state == player_dead_state::no &&
+			Newdemo_state != ND_STATE_PLAYBACK)
+			head_rotation = switch_head_tracking_pose();
+#endif
+		render_game_view(Robot_info, canvas, window, !Rear_view && PlayerCfg.HudMode != HudType::Hidden, head_rotation);
 	}
 	}
 	gr_set_default_canvas();
@@ -908,11 +926,11 @@ void draw_game_frame(const d_robot_info_array &Robot_info, const control_info &C
 			 */
 			grs_subcanvas hud_canvas;
 			gr_init_sub_canvas(hud_canvas, Screen_3d_window, 0, 0, Screen_3d_window.cv_bitmap.bm_w, layout.bar_top);
-			game_draw_hud_stuff(Robot_info, hud_canvas, Screen_3d_window, Controls);
+			game_draw_hud_stuff(Robot_info, hud_canvas, Screen_3d_window, Controls, head_rotation);
 		}
 		else
 		{
-			game_draw_hud_stuff(Robot_info, Screen_3d_window, Screen_3d_window, Controls);
+			game_draw_hud_stuff(Robot_info, Screen_3d_window, Screen_3d_window, Controls, head_rotation);
 		}
 	}
 
