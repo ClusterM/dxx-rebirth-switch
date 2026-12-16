@@ -199,12 +199,15 @@ bool PHYSFSX_init(int argc, char *argv[])
 #else
 	constexpr char game_dir[] = "switch/dxx-rebirth/d2";
 #endif
-	const std::string data_dir{std::string("sdmc:/") + game_dir};
+	const auto data_dir = std::string(switch_sdcard_root) + game_dir;
 	const auto user_dir = data_dir + "/saves";
-	if (!PHYSFS_setWriteDir("sdmc:/") || !PHYSFS_mkdir((std::string(game_dir) + "/saves").c_str())
+	if (!PHYSFS_setWriteDir(switch_sdcard_root.data()) || !PHYSFS_mkdir((std::string(game_dir) + "/saves").c_str())
 		|| !PHYSFS_setWriteDir(user_dir.c_str()) || !PHYSFS_mount(user_dir.c_str(), nullptr, 0)
 		|| !PHYSFS_mount(data_dir.c_str(), nullptr, 1))
 		Error("Cannot open Switch game directory %s: %s", data_dir.c_str(), PHYSFS_getLastError());
+	// Keep the SD tree out of the game's normal asset lookup paths.
+	if (!PHYSFS_mount(switch_sdcard_root.data(), switch_sdcard_mount, 1))
+		con_printf(CON_NORMAL, "Cannot mount SD card for browsing: %s", PHYSFS_getLastError());
 #elif DXX_ENABLE_ENVIRONMENT_VARIABLE_DXX_REBIRTH_HOME
 #if DXX_BUILD_DESCENT == 1
 #define DESCENT_PATH_NUMBER	"1"
