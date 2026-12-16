@@ -81,11 +81,14 @@ window_event_result gc_device_removed(const SDL_ControllerDeviceEvent *cde);
 void gamecontroller_init();
 void gamecontroller_flush();
 void gamecontroller_close();
+unsigned gamecontroller_menu_key(unsigned button);
 bool gamecontroller_translate_menu_key(unsigned button);
 
 extern int num_controllers;
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
 bool switch_controller_button_down(const d_event &, SDL_GameControllerButton);
+bool switch_controller_button_held(SDL_GameControllerButton);
+bool switch_controller_horizontal_held(bool left);
 bool switch_controller_take_reset();
 bool switch_controller_reordering();
 #endif
