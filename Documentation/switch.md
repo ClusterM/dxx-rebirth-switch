@@ -77,7 +77,7 @@ Hold **L3** or **R3** (by default), then tilt the left stick toward a primary we
 
 On the handheld touchscreen, touch to open the wheels, drag to a weapon, and lift your finger to select it. Use two fingers to pick a weapon on each side independently.
 
-Enable **Pause Game in Weapon Wheel** under **Controls** if you prefer to pause during selection in single-player games. Multiplayer games run while the wheels are open.
+Enable **Pause Game in Weapon Wheels** under **Controls** if you prefer to pause during selection in single-player games. Multiplayer games run while the wheels are open.
 
 ### In-game menu
 
