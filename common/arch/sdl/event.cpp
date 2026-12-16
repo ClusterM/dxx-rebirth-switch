@@ -28,6 +28,7 @@
 #include "config.h"
 #include "inferno.h"
 #include "switch-display.h"
+#include "switch-head-tracking.h"
 #include "switch-vr.h"
 
 #include "joy.h"
@@ -123,7 +124,12 @@ window_event_result event_poll()
 #ifdef __SWITCH__
 	SDL_PumpEvents();
 	if (std::exchange(switch_lost_game_focus, false))
+	{
+#if DXX_USE_OGL
+		switch_head_tracking_suspend();
+#endif
 		state.highest_result = event_send(d_event{event_type::input_focus_lost});
+	}
 	if (g_pRebirthSDLMainWindow)
 		switch_update_display_window(*g_pRebirthSDLMainWindow);
 	switch_poll_controller();
@@ -231,6 +237,9 @@ void event_poll_state::process_event_batch(const std::ranges::subrange<const SDL
 				break;
 			}
 			case SDL_APP_WILLENTERBACKGROUND:
+#if DXX_USE_OGL
+				switch_head_tracking_suspend();
+#endif
 				result = event_send(d_event{event_type::input_focus_lost});
 				break;
 #endif
@@ -366,6 +375,7 @@ window_event_result event_process(void)
 
 #if defined(__SWITCH__) && DXX_USE_OGL
 	switch_vr_begin_frame();
+	switch_head_tracking_update_menu();
 #endif
 	const d_event event{event_type::window_draw};	// then draw all visible windows
 	for (wind = window_get_first(); wind != nullptr;)

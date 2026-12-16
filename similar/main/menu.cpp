@@ -57,6 +57,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "newmenu.h"
 #include "scores.h"
 #include "playsave.h"
+#include "switch-head-tracking.h"
 #include "switch-vr.h"
 #include "gauges.h"
 #include "kconfig.h"
@@ -2091,9 +2092,86 @@ struct vr_distortion_menu final : vr_distortion_menu_items, newmenu
 	}
 };
 
+struct vr_gyro_calibration_menu_items
+{
+	enum { prompt, instruction, status, action, count };
+	std::array<newmenu_item, count> m;
+	std::array<char, 48> progress_text{};
+
+	vr_gyro_calibration_menu_items()
+	{
+		nm_set_item_text(m[prompt], "Set Switch or VR Kit on a flat surface.");
+		nm_set_item_text(m[instruction], "Start, then keep it still for 3 seconds.");
+		nm_set_item_text(m[status], "");
+		nm_set_item_menu(m[action], "Start calibration");
+	}
+};
+
+struct vr_gyro_calibration_menu final : vr_gyro_calibration_menu_items, newmenu
+{
+	bool started{}, finished{};
+
+	explicit vr_gyro_calibration_menu(grs_canvas &src) :
+		newmenu(menu_title{nullptr}, menu_subtitle{"Gyro drift calibration"}, menu_filename{nullptr},
+			tiny_mode_flag::normal, tab_processing_flag::ignore, adjusted_citem::create(m, action), src)
+	{
+	}
+
+	window_event_result event_handler(const d_event &event) override
+	{
+		switch (event.type)
+		{
+			case event_type::newmenu_selected:
+				if (started)
+					return window_event_result::close;
+				started = true;
+				switch_head_tracking_begin_calibration();
+				nm_set_item_menu(m[action], "Cancel");
+				return window_event_result::handled;
+			case event_type::window_draw:
+				if (started && !finished)
+					update_progress(switch_head_tracking_poll_calibration());
+				break;
+			case event_type::window_close:
+				if (started)
+					switch_head_tracking_end_calibration();
+				break;
+			default:
+				break;
+		}
+		return newmenu::event_handler(event);
+	}
+
+	void update_progress(const switch_gyro_calibration_progress progress)
+	{
+		switch (progress.phase)
+		{
+			case switch_gyro_calibration_phase::waiting:
+				nm_set_item_text(m[status], "Waiting for Switch to be still...");
+				return;
+			case switch_gyro_calibration_phase::sampling:
+				snprintf(progress_text.data(), progress_text.size(), "Hold still: %u%%", progress.percent);
+				nm_set_item_text(m[status], progress_text.data());
+				return;
+			case switch_gyro_calibration_phase::saved:
+				write_player_file();
+				nm_set_item_text(m[status], "Gyro calibration saved.");
+				break;
+			case switch_gyro_calibration_phase::unavailable:
+				nm_set_item_text(m[status], "Console motion sensor unavailable.");
+				break;
+			case switch_gyro_calibration_phase::timed_out:
+				nm_set_item_text(m[status], "Switch did not stay still. Try again.");
+				break;
+		}
+		finished = true;
+		nm_set_item_menu(m[action], TXT_OK);
+	}
+};
+
 struct vr_settings_menu_items
 {
-	enum { enabled, alignment, distortion, stereo, console, count };
+	enum { enabled, alignment, distortion, stereo, tracking, gyro, console, count };
 	std::array<newmenu_item, count> m;
 
 	vr_settings_menu_items()
@@ -2102,6 +2180,8 @@ struct vr_settings_menu_items
 		nm_set_item_menu(m[alignment], "Lens alignment...");
 		nm_set_item_menu(m[distortion], "Lens distortion...");
 		nm_set_item_menu(m[stereo], "Stereo depth...");
+		nm_set_item_checkbox(m[tracking], "Head tracking", PlayerCfg.VRKitCalibration.head_tracking);
+		nm_set_item_menu(m[gyro], "Calibrate gyro drift...");
 		nm_set_item_text(m[console], switch_vr_detected_panel_label());
 	}
 };
@@ -2122,6 +2202,8 @@ struct vr_settings_menu final : vr_settings_menu_items, newmenu
 			{
 				if (static_cast<const d_change_event &>(event).citem == enabled)
 					PlayerCfg.VRKitStereoscopic3D = m[enabled].value != 0;
+				else if (static_cast<const d_change_event &>(event).citem == tracking)
+					PlayerCfg.VRKitCalibration.head_tracking = m[tracking].value != 0;
 				break;
 			}
 			case event_type::newmenu_selected:
@@ -2135,6 +2217,9 @@ struct vr_settings_menu final : vr_settings_menu_items, newmenu
 						break;
 					case stereo:
 						window_create<vr_stereo_menu>(grd_curscreen->sc_canvas, Game_wind && Game_wind->is_visible());
+						break;
+					case gyro:
+						window_create<vr_gyro_calibration_menu>(grd_curscreen->sc_canvas);
 						break;
 				}
 				return window_event_result::handled;

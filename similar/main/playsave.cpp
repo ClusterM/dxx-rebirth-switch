@@ -160,6 +160,8 @@ constexpr const char *weapon_wheel_button_keys[]{"weapon_wheel_button1", "weapon
 #define VR_KIT_DISTORTION_TEXT "vr_kit_distortion"
 #define VR_KIT_EDGE_DISTORTION_TEXT "vr_kit_distortion_k2"
 #define VR_KIT_WORLD_SCALE_TEXT "vr_kit_world_scale_percent"
+#define VR_KIT_HEAD_TRACKING_TEXT "vr_kit_head_tracking"
+#define VR_KIT_GYRO_BIAS_TEXT "vr_kit_gyro_bias_mdeg_s"
 #endif
 #if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
 #define ACCELEROMETER_AY_ENABLED_TEXT "accelerometer_ay_enabled"
@@ -497,6 +499,11 @@ static void read_player_dxx(const char *filename)
 					PlayerCfg.VRKitStereoscopic3D = !strcmp(value, "1");
 					continue;
 				}
+				if (!strcmp(line, VR_KIT_HEAD_TRACKING_TEXT))
+				{
+					PlayerCfg.VRKitCalibration.head_tracking = !strcmp(value, "1");
+					continue;
+				}
 				if (!strcmp(line, VR_KIT_OLED_TEXT))
 				{
 					// Older files stored an OLED override. An unset override uses detection.
@@ -511,7 +518,8 @@ static void read_player_dxx(const char *filename)
 				const bool vr_distortion = !strcmp(line, VR_KIT_DISTORTION_TEXT);
 				const bool vr_edge_distortion = !strcmp(line, VR_KIT_EDGE_DISTORTION_TEXT);
 				const bool vr_world_scale = !strcmp(line, VR_KIT_WORLD_SCALE_TEXT);
-				if (vr_lens_spacing || vr_lens_vertical || vr_depth || vr_panel || vr_distortion || vr_edge_distortion || vr_world_scale)
+				const bool vr_gyro_bias = !strcmp(line, VR_KIT_GYRO_BIAS_TEXT);
+				if (vr_lens_spacing || vr_lens_vertical || vr_depth || vr_panel || vr_distortion || vr_edge_distortion || vr_world_scale || vr_gyro_bias)
 				{
 					int parsed;
 					const auto end = value + strlen(value);
@@ -533,6 +541,8 @@ static void read_player_dxx(const char *filename)
 							calibration.edge_distortion = parsed;
 						else if (vr_world_scale && std::cmp_greater_equal(parsed, switch_vr_min_world_scale) && std::cmp_less_equal(parsed, switch_vr_max_world_scale))
 							calibration.world_scale_percent = parsed;
+						else if (vr_gyro_bias && parsed >= -switch_vr_max_gyro_bias_mdeg_per_second && parsed <= switch_vr_max_gyro_bias_mdeg_per_second)
+							calibration.gyro_bias_mdeg_per_second = parsed;
 					}
 					continue;
 				}
@@ -997,6 +1007,8 @@ static int write_player_dxx(const char *filename)
 		PHYSFSX_printf(fout, VR_KIT_DISTORTION_TEXT "=%d\n", calibration.distortion);
 		PHYSFSX_printf(fout, VR_KIT_EDGE_DISTORTION_TEXT "=%d\n", calibration.edge_distortion);
 		PHYSFSX_printf(fout, VR_KIT_WORLD_SCALE_TEXT "=%u\n", static_cast<unsigned>(calibration.world_scale_percent));
+		PHYSFSX_printf(fout, VR_KIT_HEAD_TRACKING_TEXT "=%d\n", calibration.head_tracking);
+		PHYSFSX_printf(fout, VR_KIT_GYRO_BIAS_TEXT "=%d\n", calibration.gyro_bias_mdeg_per_second);
 #endif
 #if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
 	const auto &accelerometer = PlayerCfg.Accelerometer;

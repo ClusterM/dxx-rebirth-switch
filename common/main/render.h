@@ -133,7 +133,7 @@ g3s_codes rotate_list(fvcvertptr &vcvertptr, std::span<const vertnum_t> pointnum
 
 #ifdef DXX_BUILD_DESCENT
 namespace dsx {
-void render_frame(grs_canvas &, fix eye_offset, window_rendered_data &);  //draws the world into the current canvas
+void render_frame(grs_canvas &, fix eye_offset, window_rendered_data &, const vms_matrix *head_rotation = nullptr);
 void render_mine(grs_canvas &, const vms_vector &, vcsegidx_t start_seg_num, fix eye_offset, window_rendered_data &);
 
 // Render an object.  Calls one of several routines based on type

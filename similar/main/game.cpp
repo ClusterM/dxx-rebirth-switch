@@ -86,6 +86,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "kconfig.h"
 #include "mouse.h"
 #include "switch.h"
+#include "switch-head-tracking.h"
 #include "switch-vr.h"
 #include "controls.h"
 #include "songs.h"
@@ -1797,6 +1798,15 @@ game_window *game_setup()
 }
 
 #ifdef __SWITCH__
+#if DXX_USE_OGL
+static bool switch_flight_head_tracking_requested()
+{
+	return PlayerCfg.VRKitStereoscopic3D && PlayerCfg.VRKitCalibration.head_tracking && switch_vr_active() &&
+		Endlevel_sequence == endlevel_sequence::off && Player_dead_state == player_dead_state::no &&
+		Newdemo_state != ND_STATE_PLAYBACK;
+}
+#endif
+
 static bool can_use_weapon_wheel()
 {
 	if (Player_dead_state != player_dead_state::no ||
@@ -1909,6 +1919,25 @@ window_event_result game_window::event_handler(const d_event &event)
 		case event_type::joystick_button_up:
 		case event_type::joystick_button_down:
 #ifdef __SWITCH__
+#if DXX_USE_OGL
+			if (window_get_front() == this && switch_flight_head_tracking_requested() &&
+				switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_START) && switch_controller_take_minus_combo())
+			{
+				switch_controller_consume_plus_release();
+				switch (switch_head_tracking_recenter())
+				{
+					case switch_head_tracking_recenter_result::centered:
+						HUD_init_message_literal(HM_DEFAULT, "Head tracking heading centered");
+						break;
+					case switch_head_tracking_recenter_result::unavailable:
+						HUD_init_message_literal(HM_DEFAULT, "Head tracking unavailable");
+						break;
+					case switch_head_tracking_recenter_result::near_vertical:
+						break;
+				}
+				return window_event_result::handled;
+			}
+#endif
 			if (can_use_weapon_wheel() &&
 				wheel.handle_button(get_local_plrobj().ctype.player_info, event_joystick_get_button(event),
 					event.type == event_type::joystick_button_down))
@@ -1937,6 +1966,9 @@ window_event_result game_window::event_handler(const d_event &event)
 				result = GameProcessFrame(LevelSharedRobotInfoState);
 			}
 
+#if defined(__SWITCH__) && DXX_USE_OGL
+			switch_head_tracking_update(switch_flight_head_tracking_requested());
+#endif
 			if (!Automap_active)		// efficiency hack
 			{
 				if (force_cockpit_redraw) {			//screen need redrawing?

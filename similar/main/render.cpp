@@ -1261,7 +1261,7 @@ int Rear_view{0};
 
 namespace dsx {
 //renders onto current canvas
-void render_frame(grs_canvas &canvas, fix eye_offset, window_rendered_data &window)
+void render_frame(grs_canvas &canvas, fix eye_offset, window_rendered_data &window, const vms_matrix *const head_rotation)
 {
 	auto &Objects = LevelUniqueObjectState.Objects;
 	auto &vcobjptridx = Objects.vcptridx;
@@ -1299,9 +1299,11 @@ void render_frame(grs_canvas &canvas, fix eye_offset, window_rendered_data &wind
 //	if (Viewer->type == object_type::OBJ_PLAYER && (PlayerCfg.CockpitMode[1]!=CM_REAR_VIEW))
 //		vm_vec_scale_add2(&Viewer_eye,&Viewer->orient.fvec,(Viewer->size*3)/4);
 
-	const auto view_orientation = (Rear_view && Viewer == ConsoleObject)
+	auto view_orientation = (Rear_view && Viewer == ConsoleObject)
 		? vm_matrix_x_matrix(Viewer->orient, vm_angles_2_matrix(vms_angvec{0, 0, INT16_MAX}))
 		: Viewer->orient;
+	if (head_rotation)
+		view_orientation = vm_matrix_x_matrix(view_orientation, *head_rotation);
 	if (eye_offset)	{
 		const auto &right =
 #if defined(__SWITCH__) && DXX_USE_OGL

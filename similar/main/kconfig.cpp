@@ -56,6 +56,11 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "args.h"
 #include "playsave.h"
 #include "screens.h"
+#if defined(__SWITCH__) && DXX_USE_OGL
+#include "automap.h"
+#include "switch-controller.h"
+#include "switch-vr.h"
+#endif
 
 #include "d_array.h"
 #include "d_enumerate.h"
@@ -2027,11 +2032,19 @@ void kconfig_end_loop(control_info &Controls, const fix frametime)
 	}
 #if DXX_MAX_AXES_PER_JOYSTICK
 	std::array<fix, JOY_MAX_AXES> joy_axis{};
+#if defined(__SWITCH__) && DXX_USE_OGL
+	const bool head_tracking_handheld = !Automap_active && PlayerCfg.VRKitStereoscopic3D &&
+		PlayerCfg.VRKitCalibration.head_tracking && switch_vr_active() && switch_controller_is_handheld();
+#endif
 	for (auto &&[i, o, raw_joy_axis] : enumerate(zip(joy_axis, Controls.raw_joy_axis)))
 	{
 #ifdef __SWITCH__
 		if (Controls.weapon_wheel_uses_sticks && i <= SDL_CONTROLLER_AXIS_RIGHTY)
 			continue;
+#if DXX_USE_OGL
+		if (head_tracking_handheld && (i == switch_accelerometer_ax || i == switch_accelerometer_ay))
+			continue;
+#endif
 #endif
 #ifdef dxx_kconfig_ui_kc_joystick_turn
 		convert_raw_joy_axis(o, raw_joy_axis, dxx_kconfig_ui_kc_joystick_turn, player_config_joystick_index::turn_lr, i); // Turn L/R

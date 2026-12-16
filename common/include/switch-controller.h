@@ -13,6 +13,7 @@ namespace dcx {
 void switch_init_controllers();
 void switch_poll_controller();
 void switch_flush_controller();
+bool switch_controller_is_handheld();
 HidSixAxisSensorHandle switch_controller_sensor();
 
 void rumble_left_low(float hz, float amp, uint16_t duration_ms = 0, float fade = 0.0f);

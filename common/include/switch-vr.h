@@ -29,6 +29,7 @@ inline constexpr int switch_vr_min_edge_distortion = -40;
 inline constexpr int switch_vr_max_edge_distortion = 60;
 inline constexpr unsigned switch_vr_min_world_scale = 1;
 inline constexpr unsigned switch_vr_max_world_scale = 150;
+inline constexpr int switch_vr_max_gyro_bias_mdeg_per_second = 500;
 
 // Keep the radial map increasing throughout the lens. For k2 < 0 its
 // derivative is smallest at one endpoint. For k2 >= 0 the k1 limit suffices.
@@ -60,6 +61,8 @@ struct switch_vr_calibration
 	int8_t distortion{switch_vr_default_distortion}; // Radial k1 times 100.
 	int8_t edge_distortion{switch_vr_default_edge_distortion}; // Radial k2 times 100.
 	uint8_t world_scale_percent{30};
+	bool head_tracking{};
+	int16_t gyro_bias_mdeg_per_second{};
 	bool operator==(const switch_vr_calibration &) const = default;
 };
 
@@ -68,7 +71,9 @@ struct switch_vr_calibration
 
 #if defined(__SWITCH__) && DXX_USE_OGL
 #include "fwd-gr.h"
+#include "fwd-vecmat.h"
 #include "maths.h"
+#include <optional>
 #include <utility>
 
 namespace dcx {
@@ -105,6 +110,15 @@ public:
 	~scoped_switch_vr_screenshot();
 	scoped_switch_vr_screenshot(const scoped_switch_vr_screenshot &) = delete;
 	scoped_switch_vr_screenshot &operator=(const scoped_switch_vr_screenshot &) = delete;
+};
+
+class scoped_switch_vr_ship_hud
+{
+	std::optional<scoped_switch_vr_view> view;
+
+public:
+	explicit scoped_switch_vr_ship_hud(const vms_matrix *head_rotation);
+	~scoped_switch_vr_ship_hud();
 };
 
 bool switch_vr_active();

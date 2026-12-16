@@ -5,11 +5,13 @@
 
 #if defined(__SWITCH__) && DXX_USE_OGL
 #include "console.h"
+#include "common/3d/globvars.h"
 #include "fwd-game.h"
 #include "internal.h"
 #include "palette.h"
 #include "playsave.h"
 #include "switch-display.h"
+#include "vecmat.h"
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -657,6 +659,47 @@ scoped_switch_vr_view::~scoped_switch_vr_view()
 		vr.physical = {};
 		apply_view();
 	}
+}
+
+scoped_switch_vr_ship_hud::scoped_switch_vr_ship_hud(const vms_matrix *const head_rotation)
+{
+	if (!head_rotation)
+		return;
+	const auto &tile = vr.eyes[0].region;
+	const auto area = interface_region(tile);
+	const float focal_x = f2fl(Matrix_scale.x) / f2fl(Matrix_scale.z);
+	const float focal_y = f2fl(Matrix_scale.y) / f2fl(Matrix_scale.z);
+	const float width = 2.f * area.width / tile.width / focal_x;
+	const float height = 2.f * area.height / tile.height / focal_y;
+	const float left = (2.f * (area.x - tile.x) / tile.width - 1) / focal_x;
+	const float bottom = (2.f * (area.y - tile.y) / tile.height - 1) / focal_y;
+	const auto &[right, up, forward] = *head_rotation;
+	const auto direction = [&](const vms_vector &axis) {
+		return f2fl(axis.x) * left + f2fl(axis.y) * bottom + f2fl(axis.z);
+	};
+	// Turn each existing 2D vertex into a ray from the neutral ship view.
+	// Project that ray in head space. Its projected Z becomes clip W, so
+	// GLES clips HUD that moves behind the viewer or outside the eye view.
+	const std::array<GLfloat, 16> transform{{
+		focal_x * f2fl(right.x) * width, focal_y * f2fl(up.x) * width, 0, f2fl(forward.x) * width,
+		focal_x * f2fl(right.y) * height, focal_y * f2fl(up.y) * height, 0, f2fl(forward.y) * height,
+		0, 0, 0, 0,
+		focal_x * direction(right), focal_y * direction(up), 0, direction(forward),
+	}};
+	view.emplace(switch_vr_view::both_eyes);
+	glMatrixMode(GL_PROJECTION);
+	glPushMatrix();
+	glLoadMatrixf(transform.data());
+	glMatrixMode(GL_MODELVIEW);
+}
+
+scoped_switch_vr_ship_hud::~scoped_switch_vr_ship_hud()
+{
+	if (!view)
+		return;
+	glMatrixMode(GL_PROJECTION);
+	glPopMatrix();
+	glMatrixMode(GL_MODELVIEW);
 }
 
 scoped_switch_vr_screenshot::scoped_switch_vr_screenshot() :

@@ -44,6 +44,7 @@ char copyright[] = "DESCENT II  COPYRIGHT (C) 1994-1996 PARALLAX SOFTWARE CORPOR
 #include <string.h>
 #include <limits.h>
 #include <SDL.h>
+#include "switch-head-tracking.h"
 #include "switch-nxlink.h"
 #ifdef __SWITCH__
 #include <utility>
@@ -785,6 +786,9 @@ static int main(int argc, char *argv[])
 			window_close(wind);
 	}
 
+#if defined(__SWITCH__) && DXX_USE_OGL
+	switch_head_tracking_suspend();
+#endif
 	WriteConfigFile(CGameCfg, GameCfg);
 
 	con_puts(CON_DEBUG, "Cleanup...");
