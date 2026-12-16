@@ -964,7 +964,11 @@ static void draw_automap(fvcobjptr &vcobjptr, automap &am, fix eye = 0)
 		int y0, y1, y2;
 #if DXX_BUILD_DESCENT == 1
 		const auto s1{TXT_SLIDE_UPDOWN};
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+		const auto &s2{""};
+#else
 		const auto &s2{"F9/F10 Changes viewing distance"};
+#endif
 	if (!MacHog)
 	{
 			x = SWIDTH / 4.923;
