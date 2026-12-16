@@ -227,8 +227,8 @@ static void rumble_sync(bool force = false)
 	if (Player_dead_state != rumble.last_player_dead_state && Player_dead_state == player_dead_state::exploded)
 	{
 		// Boom!
-		rumble_left_low(125.0f, 1.0f, 1000);
-		rumble_right_low(125.0f, 1.0f, 1000);
+		rumble_left_low(180.0f, 1.0f, 1000, 0.075f);
+		rumble_right_low(180.0f, 1.0f, 1000, 0.075f);
 	}
 	rumble.last_player_dead_state = Player_dead_state;
 
