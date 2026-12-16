@@ -749,6 +749,8 @@ static window_event_result handle_demo_controller(const d_event &event)
 	const int key = gamecontroller_menu_key(event_joystick_get_button(event));
 	switch (key)
 	{
+		case KEY_ESC:
+			return HandleDemoKey(key);
 		case KEY_UP:
 		case KEY_DOWN:
 		case KEY_LEFT:
