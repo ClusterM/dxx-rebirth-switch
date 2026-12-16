@@ -5380,6 +5380,7 @@ class DXXProgram(DXXCommon):
 	),
 	))
 	get_objects_similar_switch = DXXCommon.create_lazy_object_states_getter((LazyObjectState(sources=(
+'similar/arch/ogl/switch-vr.cpp',
 'similar/arch/sdl/switch-controller.cpp',
 'similar/main/weapon-wheel.cpp',
 ),

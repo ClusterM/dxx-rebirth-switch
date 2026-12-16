@@ -64,6 +64,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "vclip.h"
 #ifdef __SWITCH__
 #include "switch-controller.h"
+#include "switch-vr.h"
 #endif
 #include "compiler-range_for.h"
 #include "d_levelstate.h"
@@ -3776,7 +3777,10 @@ void show_HUD_names(const d_robot_info_array &Robot_info, grs_canvas &canvas, co
 				g3_project_point(player_point);
 				if (!(player_point.p3_flags & projection_flag::overflow))
 				{
-					const fix x = player_point.p3_sx;
+					fix x = player_point.p3_sx;
+#if defined(__SWITCH__) && DXX_USE_OGL
+					x += fl2f(switch_vr_projection_shift() * (canvas.cv_bitmap.bm_w * .5f));
+#endif
 					const fix y = player_point.p3_sy;
 					const fix dy = -fixmuldiv(fixmul(objp->size, Matrix_scale.y), i2f(canvas.cv_bitmap.bm_h) / 2, player_point.p3_vec.z);
 					const fix dx = fixmul(dy, grd_curscreen->sc_aspect);
@@ -3946,7 +3950,10 @@ void draw_hud(const d_robot_info_array &Robot_info, grs_canvas &canvas, grs_canv
 	//	Show other stuff if not in rearview or letterbox.
 	if (!Rear_view && PlayerCfg.CockpitMode[1] != cockpit_mode_t::rear_view)
 	{
-		show_HUD_names(Robot_info, view_canvas, Game_mode);
+#if defined(__SWITCH__) && DXX_USE_OGL
+		if (!switch_vr_active())
+#endif
+			show_HUD_names(Robot_info, view_canvas, Game_mode);
 
 		if (PlayerCfg.CockpitMode[1] == cockpit_mode_t::status_bar || PlayerCfg.CockpitMode[1] == cockpit_mode_t::full_screen)
 			hud_show_homing_warning(canvas, player_info.homing_object_dist);

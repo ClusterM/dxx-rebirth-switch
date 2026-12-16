@@ -151,6 +151,14 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 constexpr const char *weapon_wheel_button_keys[]{"weapon_wheel_button1", "weapon_wheel_button2"};
 #define WEAPON_WHEEL_PAUSE_TEXT "weapon_wheel_pause"
 #define HD_RUMBLE_TEXT "hd_rumble"
+#define VR_KIT_STEREOSCOPIC_3D_TEXT "vr_kit_stereoscopic_3d"
+#define VR_KIT_LENS_SPACING_TEXT "vr_kit_lens_spacing_px"
+#define VR_KIT_DEPTH_TEXT "vr_kit_depth_percent"
+#define VR_KIT_OLED_TEXT "vr_kit_oled"
+#define VR_KIT_PANEL_TEXT "vr_kit_panel_profile"
+#define VR_KIT_DISTORTION_TEXT "vr_kit_distortion"
+#define VR_KIT_EDGE_DISTORTION_TEXT "vr_kit_distortion_k2"
+#define VR_KIT_WORLD_SCALE_TEXT "vr_kit_world_scale_percent"
 #endif
 #if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
 #define ACCELEROMETER_AY_ENABLED_TEXT "accelerometer_ay_enabled"
@@ -279,6 +287,8 @@ void new_player_config()
 	PlayerCfg.WeaponWheelButtons = default_weapon_wheel_buttons;
 	PlayerCfg.PauseInWeaponWheel = false;
 	PlayerCfg.HDRumble = true;
+	PlayerCfg.VRKitStereoscopic3D = false;
+	PlayerCfg.VRKitCalibration = {};
 #if DXX_MAX_AXES_PER_JOYSTICK
 	PlayerCfg.Accelerometer = {};
 #endif
@@ -479,6 +489,47 @@ static void read_player_dxx(const char *filename)
 				if (!strcmp(line, HD_RUMBLE_TEXT))
 				{
 					PlayerCfg.HDRumble = strcmp(value, "0") != 0;
+					continue;
+				}
+				if (!strcmp(line, VR_KIT_STEREOSCOPIC_3D_TEXT))
+				{
+					PlayerCfg.VRKitStereoscopic3D = !strcmp(value, "1");
+					continue;
+				}
+				if (!strcmp(line, VR_KIT_OLED_TEXT))
+				{
+					// Older files stored an OLED override. An unset override uses detection.
+					if (!strcmp(value, "1") && PlayerCfg.VRKitCalibration.panel == switch_vr_panel_profile::automatic)
+						PlayerCfg.VRKitCalibration.panel = switch_vr_panel_profile::oled;
+					continue;
+				}
+				const bool vr_lens_spacing = !strcmp(line, VR_KIT_LENS_SPACING_TEXT);
+				const bool vr_depth = !strcmp(line, VR_KIT_DEPTH_TEXT);
+				const bool vr_panel = !strcmp(line, VR_KIT_PANEL_TEXT);
+				const bool vr_distortion = !strcmp(line, VR_KIT_DISTORTION_TEXT);
+				const bool vr_edge_distortion = !strcmp(line, VR_KIT_EDGE_DISTORTION_TEXT);
+				const bool vr_world_scale = !strcmp(line, VR_KIT_WORLD_SCALE_TEXT);
+				if (vr_lens_spacing || vr_depth || vr_panel || vr_distortion || vr_edge_distortion || vr_world_scale)
+				{
+					int parsed;
+					const auto end = value + strlen(value);
+					const auto [ptr, ec] = std::from_chars(value, end, parsed);
+					if (ec == std::errc{} && ptr == end)
+					{
+						auto &calibration = PlayerCfg.VRKitCalibration;
+						if (vr_lens_spacing && (!parsed || (std::cmp_greater_equal(parsed, switch_vr_min_lens_spacing) && std::cmp_less_equal(parsed, switch_vr_max_lens_spacing))))
+							calibration.lens_spacing_px = parsed;
+						else if (vr_depth && parsed >= 0 && parsed <= 100)
+							calibration.depth_percent = parsed;
+						else if (vr_panel && parsed >= 0 && parsed <= underlying_value(switch_vr_panel_profile::oled))
+							calibration.panel = static_cast<switch_vr_panel_profile>(parsed);
+						else if (vr_distortion && parsed >= switch_vr_min_distortion && parsed <= switch_vr_max_distortion)
+							calibration.distortion = parsed;
+						else if (vr_edge_distortion && parsed >= switch_vr_min_edge_distortion && parsed <= switch_vr_max_edge_distortion)
+							calibration.edge_distortion = parsed;
+						else if (vr_world_scale && std::cmp_greater_equal(parsed, switch_vr_min_world_scale) && std::cmp_less_equal(parsed, switch_vr_max_world_scale))
+							calibration.world_scale_percent = parsed;
+					}
 					continue;
 				}
 				for (auto &&[key, binding] : zip(weapon_wheel_button_keys, PlayerCfg.WeaponWheelButtons))
@@ -714,6 +765,10 @@ static void read_player_dxx(const char *filename)
 			}
 		}
 	}
+#ifdef __SWITCH__
+	auto &calibration = PlayerCfg.VRKitCalibration;
+	calibration.edge_distortion = std::max<int>(calibration.edge_distortion, switch_vr_min_k2(calibration.distortion));
+#endif
 #if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
 	if (!PlayerCfg.Accelerometer.ay_zero_mdeg)
 		PlayerCfg.Accelerometer.ay_enabled = false;
@@ -929,6 +984,14 @@ static int write_player_dxx(const char *filename)
 			PHYSFSX_printf(fout, "%s=%u\n", key, static_cast<unsigned>(binding));
 		PHYSFSX_printf(fout, WEAPON_WHEEL_PAUSE_TEXT "=%d\n", PlayerCfg.PauseInWeaponWheel);
 		PHYSFSX_printf(fout, HD_RUMBLE_TEXT "=%d\n", PlayerCfg.HDRumble);
+		PHYSFSX_printf(fout, VR_KIT_STEREOSCOPIC_3D_TEXT "=%d\n", PlayerCfg.VRKitStereoscopic3D);
+		const auto &calibration = PlayerCfg.VRKitCalibration;
+		PHYSFSX_printf(fout, VR_KIT_LENS_SPACING_TEXT "=%u\n", static_cast<unsigned>(calibration.lens_spacing_px));
+		PHYSFSX_printf(fout, VR_KIT_DEPTH_TEXT "=%u\n", static_cast<unsigned>(calibration.depth_percent));
+		PHYSFSX_printf(fout, VR_KIT_PANEL_TEXT "=%u\n", static_cast<unsigned>(calibration.panel));
+		PHYSFSX_printf(fout, VR_KIT_DISTORTION_TEXT "=%d\n", calibration.distortion);
+		PHYSFSX_printf(fout, VR_KIT_EDGE_DISTORTION_TEXT "=%d\n", calibration.edge_distortion);
+		PHYSFSX_printf(fout, VR_KIT_WORLD_SCALE_TEXT "=%u\n", static_cast<unsigned>(calibration.world_scale_percent));
 #endif
 #if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
 	const auto &accelerometer = PlayerCfg.Accelerometer;

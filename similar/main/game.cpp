@@ -86,6 +86,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "kconfig.h"
 #include "mouse.h"
 #include "switch.h"
+#include "switch-vr.h"
 #include "controls.h"
 #include "songs.h"
 
@@ -278,7 +279,12 @@ void init_cockpit()
 	gr_set_default_canvas();
 	auto &canvas = *grd_curcanv;
 
-	switch( PlayerCfg.CockpitMode[1] ) {
+	auto cockpit_mode = PlayerCfg.CockpitMode[1];
+#if defined(__SWITCH__) && DXX_USE_OGL
+	if (switch_vr_active())
+		cockpit_mode = cockpit_mode_t::full_screen;
+#endif
+	switch (cockpit_mode) {
 		case cockpit_mode_t::full_cockpit:
 			game_init_render_sub_buffers(canvas, 0, 0, SWIDTH, (SHEIGHT*2)/3);
 			break;

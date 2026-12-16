@@ -589,7 +589,7 @@ void g3_draw_line(const g3_draw_line_context &context, const g3_draw_line_point 
 	}};
 	glVertexPointer(3, GL_FLOAT, 0, vertices.data());
 	glColorPointer(4, GL_FLOAT, 0, context.color_array.data());
-	glDrawArrays(GL_LINES, 0, 2);
+	ogl_draw_arrays(GL_LINES, 0, 2);
 }
 
 namespace {
@@ -598,7 +598,7 @@ static void ogl_drawcircle(const unsigned nsides, const unsigned type, GLfloat *
 {
 	glEnableClientState(GL_VERTEX_ARRAY);
 	glVertexPointer(2, GL_FLOAT, 0, vertices);
-	glDrawArrays(type, 0, nsides);
+	ogl_draw_arrays(type, 0, nsides);
 	glDisableClientState(GL_VERTEX_ARRAY);
 }
 
@@ -713,7 +713,7 @@ void ogl_draw_vertex_reticle(grs_canvas &canvas, int cross, int primary, int sec
 		-4.0, 2.0, -2.0, 0, -3.0, -4.0, -2.0, -3.0, 4.0, 2.0, 2.0, 0, 3.0, -4.0, 2.0, -3.0,
 	}};
 	glVertexPointer(2, GL_FLOAT, 0, cross_lva.data());
-	glDrawArrays(GL_LINES, 0, 8);
+	ogl_draw_arrays(GL_LINES, 0, 8);
 	
 	std::array<GLfloat, 4 * 4> primary_lca0;
 	GLfloat *lca0_data;
@@ -746,7 +746,7 @@ void ogl_draw_vertex_reticle(grs_canvas &canvas, int cross, int primary, int sec
 		10.0, -7.0, 10.0, -8.7, 15.0, -8.5, 15.0, -9.5
 	}};
 	glVertexPointer(2, GL_FLOAT, 0, primary_lva0.data());
-	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+	ogl_draw_arrays(GL_TRIANGLE_STRIP, 0, 4);
 
 	std::array<GLfloat, 4 * 4> primary_lca1;
 	GLfloat *lca1_data;
@@ -766,14 +766,14 @@ void ogl_draw_vertex_reticle(grs_canvas &canvas, int cross, int primary, int sec
 	}
 	glColorPointer(4, GL_FLOAT, 0, lca1_data);
 	glVertexPointer(2, GL_FLOAT, 0, primary_lva1.data());
-	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+	ogl_draw_arrays(GL_TRIANGLE_STRIP, 0, 4);
 	//right primary bar
 	glColorPointer(4, GL_FLOAT, 0, lca0_data);
 	glVertexPointer(2, GL_FLOAT, 0, primary_lva2.data());
-	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+	ogl_draw_arrays(GL_TRIANGLE_STRIP, 0, 4);
 	glColorPointer(4, GL_FLOAT, 0, lca1_data);
 	glVertexPointer(2, GL_FLOAT, 0, primary_lva3.data());
-	glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+	ogl_draw_arrays(GL_TRIANGLE_STRIP, 0, 4);
 	
 	GLfloat *secondary_lva_ptr;
 	if (secondary<=2){
@@ -925,7 +925,7 @@ void _g3_draw_poly(grs_canvas &canvas, const std::span<g3_draw_tmap_point *const
 
 	glVertexPointer(3, GL_FLOAT, 0, vertices.flat.data());
 	glColorPointer(4, GL_FLOAT, 0, color_array.flat.data());
-	glDrawArrays(GL_TRIANGLE_FAN, 0, pointlist.size());
+	ogl_draw_arrays(GL_TRIANGLE_FAN, 0, pointlist.size());
 }
 
 /*
@@ -1000,7 +1000,7 @@ void _g3_draw_tmap(grs_canvas &canvas, const std::span<g3_draw_tmap_point *const
 		glTexCoordPointer(2, GL_FLOAT, 0, texcoord_array.flat.data());
 	}
 	
-	glDrawArrays(GL_TRIANGLE_FAN, 0, nv);
+	ogl_draw_arrays(GL_TRIANGLE_FAN, 0, nv);
 	
 	glDisableClientState(GL_VERTEX_ARRAY);
 	glDisableClientState(GL_COLOR_ARRAY);
@@ -1091,7 +1091,7 @@ void _g3_draw_tmap_2(grs_canvas &canvas, const std::span<g3_draw_tmap_point *con
 	glVertexPointer(3, GL_FLOAT, 0, vertices.flat.data());
 	glColorPointer(4, GL_FLOAT, 0, color_array.flat.data());
 	glTexCoordPointer(2, GL_FLOAT, 0, texcoord_array.flat.data());
-	glDrawArrays(GL_TRIANGLE_FAN, 0, nv);
+	ogl_draw_arrays(GL_TRIANGLE_FAN, 0, nv);
 }
 
 /*
@@ -1174,7 +1174,7 @@ void g3_draw_bitmap(grs_canvas &canvas, const vms_vector &pos, const fix iwidth,
 	glVertexPointer(3, GL_FLOAT, 0, vertices.data());
 	glColorPointer(4, GL_FLOAT, 0, color_array.data());
 	glTexCoordPointer(2, GL_FLOAT, 0, texcoord_array.data());
-	glDrawArrays(GL_TRIANGLE_FAN, 0, 4); // Replaced GL_QUADS
+	ogl_draw_arrays(GL_TRIANGLE_FAN, 0, 4); // Replaced GL_QUADS
 }
 
 /*
@@ -1247,7 +1247,7 @@ bool ogl_ubitblt_i(unsigned dw,unsigned dh,unsigned dx,unsigned dy, unsigned sw,
 	};
 	glColorPointer(4, GL_FLOAT, 0, color_array);
 	glTexCoordPointer(2, GL_FLOAT, 0, texcoord_array);  
-	glDrawArrays(GL_TRIANGLE_FAN, 0, 4);//replaced GL_QUADS
+	ogl_draw_arrays(GL_TRIANGLE_FAN, 0, 4);//replaced GL_QUADS
 	return 0;
 }
 
@@ -1440,7 +1440,16 @@ void gr_flip(void)
 		ogl_texture_stats(*grd_curcanv);
 	}
 
-	ogl_do_palfx();
+#ifdef __SWITCH__
+	if (switch_vr_active())
+	{
+		ogl_end_frame();
+		const scoped_switch_vr_view full_frame{switch_vr_view::mono};
+		ogl_do_palfx();
+	}
+	else
+#endif
+		ogl_do_palfx();
 #ifdef __SWITCH__
 	// The Switch SDL video driver has no system cursor.
 	if (SDL_ShowCursor(SDL_QUERY) == SDL_ENABLE)
@@ -1455,9 +1464,14 @@ void gr_flip(void)
 		ogl_ulinec(canvas, x + 1, y + 2, x + 1, y + 11, white);
 		ogl_ulinec(canvas, x + 1, y + 2, x + 7, y + 9, white);
 	}
+	if (switch_vr_active())
+		switch_vr_present();
 #endif
 	ogl_swap_buffers_internal();
 	glClear(GL_COLOR_BUFFER_BIT);
+#ifdef __SWITCH__
+	switch_vr_begin_frame();
+#endif
 }
 
 // Allocate the pixel buffers 'pixels' and 'texbuf' based on current screen resolution
@@ -2078,7 +2092,7 @@ void ogl_ubitmapm_cs(grs_canvas &canvas, const int entry_x, const int entry_y, c
 	glVertexPointer(2, GL_FLOAT, 0, vertices.data());
 	glColorPointer(4, GL_FLOAT, 0, color_array.data());
 	glTexCoordPointer(2, GL_FLOAT, 0, texcoord_array.data());
-	glDrawArrays(GL_TRIANGLE_FAN, 0, 4);//replaced GL_QUADS
+	ogl_draw_arrays(GL_TRIANGLE_FAN, 0, 4);//replaced GL_QUADS
 }
 
 void ogl_ubitmapm_cs(grs_canvas &canvas, int x0, int y0, int dw, int dh, grs_bitmap &bm, const ogl_colors::array_type &color_array, bool fill)

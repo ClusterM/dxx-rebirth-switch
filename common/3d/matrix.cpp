@@ -13,6 +13,7 @@
 
 #include "3d.h"
 #include "globvars.h"
+#include "switch-vr.h"
 
 namespace dcx {
 namespace {
@@ -27,6 +28,10 @@ void g3_set_view_matrix(const vms_vector &view_pos,const vms_matrix &view_matrix
 	View_position = view_pos;
 	View_matrix = view_matrix;
 	scale_matrix(zoom);
+#if defined(__SWITCH__) && DXX_USE_OGL
+	if (switch_vr_world_view())
+		switch_vr_set_projection(Matrix_scale.x, Matrix_scale.z);
+#endif
 }
 
 namespace {

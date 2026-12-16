@@ -47,6 +47,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 
 #include "object.h"
 #include "render.h"
+#include "switch-vr.h"
 #include "wall.h"
 #include "vclip.h"
 #include "robot.h"
@@ -1231,6 +1232,11 @@ void newdemo_record_start_frame(fix frame_time )
 
 void newdemo_record_render_object(const vmobjptridx_t obj)
 {
+#if defined(__SWITCH__) && DXX_USE_OGL
+	// The right eye starts and records the demo frame.
+	if (switch_vr_eye() < 0)
+		return;
+#endif
 	if (!nd_record_v_recordframe)
 		return;
 #if DXX_BUILD_DESCENT == 2
@@ -1349,6 +1355,10 @@ void newdemo_record_trigger(const vcsegidx_t segnum, const sidenum_t side, const
 
 void newdemo_record_morph_frame(const vcobjptridx_t obj)
 {
+#if defined(__SWITCH__) && DXX_USE_OGL
+	if (switch_vr_eye() < 0)
+		return;
+#endif
 	if (!nd_record_v_recordframe)
 		return;
 	pause_game_world_time p;
