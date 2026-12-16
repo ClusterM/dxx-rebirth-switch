@@ -69,7 +69,7 @@ To remap controls, go to **Options → Controls → Customize Joystick**. Press 
 
 ### Tilt controls
 
-The default layout uses **AX** for roll and **AY** for vertical movement. **AX** reads left/right tilt with the controller level at zero. To use forward/back tilt, hold the controller in your normal playing position and turn on **Enable 2nd accelerometer** under **Options → Controls**. Select **Reset zero position** if you change how you hold it (vertical, horizontal or any other angle).
+The default layout uses **AX** for roll and **AY** for vertical movement. **AX** reads left/right tilt with the controller level at zero. To use forward/back tilt, hold the controller in your normal playing position and turn on **Enable 2nd (AY) accelerometer** under **Options → Controls**. Select **Reset AY zero position** if you change how you hold it (vertical, horizontal or any other angle).
 
 Both axes reach full input at 45° of tilt in either direction. With paired Joy-Con controllers, tilt the right Joy-Con. To reassign an axis, start a binding in **Customize Joystick** and tilt in the direction you want to use.
 
