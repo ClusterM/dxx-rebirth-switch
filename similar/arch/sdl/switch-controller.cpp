@@ -163,47 +163,86 @@ void queue_controller_input(const PadState &pad)
 // be sent explicitly. The same sample is repeated at least every 500 ms so a
 // steady lock is not silenced.
 constexpr uint64_t rumble_repeat_ms = 500;
+// fade is the share of amplitude lost per 60 Hz frame, scaled to the time
+// that actually passed between polls.
+constexpr float rumble_fade_frame_ms = 1000.f / 60;
+
+enum rumble_side : unsigned { rumble_left, rumble_right };
+enum rumble_band : unsigned { rumble_low, rumble_high };
+
+// One band of one actuator.
+struct rumble_pattern
+{
+	float hz{}, amp{};
+	// Nonzero until the pattern is sent; its stop timer starts then.
+	uint16_t duration_ms{};
+	uint64_t stop_time{};
+	float fade{};
+
+	bool timed() const
+	{
+		return duration_ms || stop_time;
+	}
+
+	void silence()
+	{
+		hz = amp = 0;
+	}
+};
+
+using rumble_patterns = std::array<std::array<rumble_pattern, 2>, 2>; // [side][band]
+using rumble_values = std::array<HidVibrationValue, 2>; // [side]
+
 struct vibration_output
 {
 	bool ready{};
 	std::array<HidVibrationDeviceHandle, 2> handles{};
-	HidVibrationValue value_left{}, value_right{}, pending_value_left{}, pending_value_right{};
-	uint16_t duration_low_left{}, duration_low_right{}, duration_high_left{}, duration_high_right{};
-	uint64_t stop_time_low_left{}, stop_time_low_right{}, stop_time_high_left{}, stop_time_high_right{};
-	float fade_low_left{}, fade_low_right{}, fade_high_left{}, fade_high_right{};
-	uint64_t sent_at{};
+	rumble_patterns pending{};
+	rumble_values sent{};
+	uint64_t sent_at{}, synced_at{};
 	player_dead_state last_player_dead_state{};
 	Result last_failure{};
+
+	template <typename F>
+	void for_each_pattern(F &&f)
+	{
+		for (auto &side : pending)
+			for (auto &pattern : side)
+				f(pattern);
+	}
 };
 
 vibration_output rumble{};
 
-static HidVibrationValue fix_vibration_value(const HidVibrationValue &input)
+static rumble_values vibration_values(const rumble_patterns &patterns)
 {
-	const float hz_low = input.freq_low;
-	const float amp_low = input.amp_low;
-	const float hz_high = input.freq_high;
-	const float amp_high = input.amp_high;
-
-	HidVibrationValue value{};
-	const bool active_low = hz_low > 0.f && amp_low > 0.f;
-	const bool active_high = hz_high > 0.f && amp_high > 0.f;
-	value.amp_low = active_low ? amp_low : 0.f;
-	value.freq_low = active_low ? hz_low : 160.f;
-	value.amp_high = active_high ? amp_high : 0.f;
-	value.freq_high = active_high ? hz_high : 320.f;
-
-	return value;
+	// A zero frequency or amplitude mutes the band at its neutral frequency.
+	const auto active = [](const rumble_pattern &p) { return p.hz > 0.f && p.amp > 0.f; };
+	rumble_values values{};
+	for (unsigned side = 0; side != values.size(); ++side)
+	{
+		const auto &low = patterns[side][rumble_low], &high = patterns[side][rumble_high];
+		auto &value = values[side];
+		value.amp_low = active(low) ? low.amp : 0.f;
+		value.freq_low = active(low) ? low.hz : 160.f;
+		value.amp_high = active(high) ? high.amp : 0.f;
+		value.freq_high = active(high) ? high.hz : 320.f;
+	}
+	return values;
 }
 
-static bool rumble_send(const HidVibrationValue &left, const HidVibrationValue &right)
+static bool same_values(const rumble_values &a, const rumble_values &b)
+{
+	return std::ranges::equal(a, b, [](const HidVibrationValue &x, const HidVibrationValue &y) {
+		return x.amp_low == y.amp_low && x.freq_low == y.freq_low &&
+			x.amp_high == y.amp_high && x.freq_high == y.freq_high;
+	});
+}
+
+static bool rumble_send(rumble_values values)
 {
 	if (!rumble.ready)
 		return false;
-	const std::array<HidVibrationValue, 2> values{{
-		fix_vibration_value(left),
-		fix_vibration_value(right),
-	}};
 	const auto rc = hidSendVibrationValues(rumble.handles.data(), values.data(), static_cast<s32>(values.size()));
 	if (R_FAILED(rc))
 	{
@@ -223,6 +262,8 @@ static void rumble_sync(bool force = false)
 	// Rumble must stop when the game is paused or in the menu,
 	// so use SDL_GetTicks64() instead of GameTime64.
 	const auto now = SDL_GetTicks64();
+	const auto elapsed_frames = rumble.synced_at ? (now - rumble.synced_at) / rumble_fade_frame_ms : 0.f;
+	rumble.synced_at = now;
 
 	if (Player_dead_state != rumble.last_player_dead_state && Player_dead_state == player_dead_state::exploded)
 	{
@@ -232,34 +273,15 @@ static void rumble_sync(bool force = false)
 	}
 	rumble.last_player_dead_state = Player_dead_state;
 
-	if (rumble.stop_time_low_left > 0 && now > rumble.stop_time_low_left) {
-		rumble.pending_value_left.freq_low = rumble.pending_value_left.amp_low = 0;
-		rumble.stop_time_low_left = 0;
-	}
-	if (rumble.stop_time_low_right > 0 && now > rumble.stop_time_low_right) {
-		rumble.pending_value_right.freq_low = rumble.pending_value_right.amp_low = 0;
-		rumble.stop_time_low_right = 0;
-	}
-	if (rumble.stop_time_high_left > 0 && now > rumble.stop_time_high_left) {
-		rumble.pending_value_left.freq_high = rumble.pending_value_left.amp_high = 0;
-		rumble.stop_time_high_left = 0;
-	}
-	if (rumble.stop_time_high_right > 0 && now > rumble.stop_time_high_right) {
-		rumble.pending_value_right.freq_high = rumble.pending_value_right.amp_high = 0;
-		rumble.stop_time_high_right = 0;
-	}
-	if (rumble.fade_low_left > 0.0f && rumble.pending_value_left.amp_low > 0.0f) {
-		rumble.pending_value_left.amp_low = rumble.pending_value_left.amp_low * (1.0f - rumble.fade_low_left);
-	}
-	if (rumble.fade_low_right > 0.0f && rumble.pending_value_right.amp_low > 0.0f) {
-		rumble.pending_value_right.amp_low = rumble.pending_value_right.amp_low * (1.0f - rumble.fade_low_right);
-	}
-	if (rumble.fade_high_left > 0.0f && rumble.pending_value_left.amp_high > 0.0f) {
-		rumble.pending_value_left.amp_high = rumble.pending_value_left.amp_high * (1.0f - rumble.fade_high_left);
-	}
-	if (rumble.fade_high_right > 0.0f && rumble.pending_value_right.amp_high > 0.0f) {
-		rumble.pending_value_right.amp_high = rumble.pending_value_right.amp_high * (1.0f - rumble.fade_high_right);
-	}
+	rumble.for_each_pattern([now, elapsed_frames](rumble_pattern &p) {
+		if (p.stop_time && now > p.stop_time)
+		{
+			p.silence();
+			p.stop_time = 0;
+		}
+		if (p.fade > 0.f && p.amp > 0.f)
+			p.amp *= std::pow(1.f - p.fade, elapsed_frames);
+	});
 
 	if (!rumble.ready || !active_slot || appletGetFocusState() != AppletFocusState_InFocus ||
 		Endlevel_sequence != endlevel_sequence::off || Player_dead_state != player_dead_state::no ||
@@ -270,54 +292,29 @@ static void rumble_sync(bool force = false)
 	}
 
 	if (!PlayerCfg.HDRumble)
-	{
 		// Force stop the rumble if the user has disabled it in the settings
-		rumble.pending_value_left = {};
-		rumble.pending_value_right = {};
-		rumble.duration_low_left = rumble.duration_low_right = rumble.duration_high_left = rumble.duration_high_right = 0;
-		rumble.stop_time_low_left = rumble.stop_time_low_right = rumble.stop_time_high_left = rumble.stop_time_high_right = 0;
-		rumble.fade_low_left = rumble.fade_low_right = rumble.fade_high_left = rumble.fade_high_right = 0;
-	}
+		rumble.pending = {};
 
+	const auto values = vibration_values(rumble.pending);
 	// Do not send the same rumble pattern again if it is still active
-	if (!force && 
-		rumble.value_left.freq_low == rumble.pending_value_left.freq_low && rumble.value_right.freq_low == rumble.pending_value_right.freq_low &&
-		rumble.value_left.amp_low == rumble.pending_value_left.amp_low && rumble.value_right.amp_low == rumble.pending_value_right.amp_low &&
-		rumble.value_left.freq_high == rumble.pending_value_left.freq_high && rumble.value_right.freq_high == rumble.pending_value_right.freq_high &&
-		rumble.value_left.amp_high == rumble.pending_value_left.amp_high && rumble.value_right.amp_high == rumble.pending_value_right.amp_high &&
-		now - rumble.sent_at < rumble_repeat_ms)
+	if (!force && same_values(values, rumble.sent) && now - rumble.sent_at < rumble_repeat_ms)
 		return;
 
-	if (rumble_send(rumble.pending_value_left, rumble.pending_value_right))
+	if (rumble_send(values))
 	{
 		rumble.sent_at = now;
-		rumble.value_left = rumble.pending_value_left;
-		rumble.value_right = rumble.pending_value_right;
-
-		// Schedule stop timers if any
-		if (rumble.duration_low_left > 0) {
-			rumble.stop_time_low_left = now + rumble.duration_low_left;
-			rumble.duration_low_left = 0;
-		}
-		if (rumble.duration_low_right > 0) {
-			rumble.stop_time_low_right = now + rumble.duration_low_right;
-			rumble.duration_low_right = 0;
-		}
-		if (rumble.duration_high_left > 0) {
-			rumble.stop_time_high_left = now + rumble.duration_high_left;
-			rumble.duration_high_left = 0;
-		}
-		if (rumble.duration_high_right > 0) {
-			rumble.stop_time_high_right = now + rumble.duration_high_right;
-			rumble.duration_high_right = 0;
-		}
+		rumble.sent = values;
+		// Start the stop timers of newly sent patterns
+		rumble.for_each_pattern([now](rumble_pattern &p) {
+			if (p.duration_ms)
+				p.stop_time = now + std::exchange(p.duration_ms, 0);
+		});
 	}
 }
 
 static void release_vibration_devices()
 {
-	rumble.pending_value_left = {};
-	rumble.pending_value_right = {};
+	rumble.pending = {};
 	rumble_sync(true);
 	rumble = {};
 }
@@ -353,8 +350,8 @@ static void acquire_vibration_devices(const unsigned slot)
 		right = handles[1];
 	}
 	rumble = {};
-	rumble.handles[0] = *left;
-	rumble.handles[1] = *right;
+	rumble.handles[rumble_left] = *left;
+	rumble.handles[rumble_right] = *right;
 	rumble.ready = true;
 	rumble_sync(true);
 	con_printf(CON_NORMAL, "Switch rumble: vibration devices ready for Npad %u style %#x", id, style);
@@ -664,79 +661,44 @@ HidSixAxisSensorHandle switch_controller_sensor()
 	return handles[pair]; // Prefer the right Joy-Con of a complete pair.
 }
 
-static int rounded_freq(const float hz)
+static void rumble_set(const rumble_side side, const rumble_band band, const float hz, const float amp,
+	const uint16_t duration_ms, const float fade)
 {
-	return hz > 0.f ? static_cast<int>(std::lround(hz)) : 0;
+	auto &p = rumble.pending[side][band];
+	p.hz = hz > 0.f ? std::lround(hz) : 0; // Whole hertz.
+	p.amp = p.hz > 0.f ? std::clamp(amp, 0.f, 1.f) : 0.f;
+	p.duration_ms = duration_ms;
+	p.stop_time = 0;
+	p.fade = std::clamp(fade, 0.f, 1.f);
 }
 
-static float rounded_amp(const int hz, const float amp)
+void rumble_left_low(const float hz, const float amp, const uint16_t duration_ms, const float fade)
 {
-	return hz > 0 ? std::clamp(amp, 0.f, 1.f) : 0.f;
+	rumble_set(rumble_left, rumble_low, hz, amp, duration_ms, fade);
 }
 
-void rumble_left_low(const float hz, const float amp, uint16_t duration_ms, float fade)
+void rumble_right_low(const float hz, const float amp, const uint16_t duration_ms, const float fade)
 {
-	// con_printf(CON_NORMAL, "rumble_left_low: hz = %f, amp = %f, duration_ms = %d, fade = %f", hz, amp, duration_ms, fade);
-	const auto r_hz = rounded_freq(hz);
-	const auto r_amp = rounded_amp(r_hz, amp);
-	rumble.pending_value_left.freq_low = r_hz;
-	rumble.pending_value_left.amp_low = r_amp;
-	rumble.duration_low_left = duration_ms;
-	rumble.stop_time_low_left = 0;
-	rumble.fade_low_left = fade;
+	rumble_set(rumble_right, rumble_low, hz, amp, duration_ms, fade);
 }
 
-void rumble_right_low(const float hz, const float amp, uint16_t duration_ms, float fade)
+void rumble_left_high(const float hz, const float amp, const uint16_t duration_ms, const float fade)
 {
-	// con_printf(CON_NORMAL, "rumble_right_low: hz = %f, amp = %f, duration_ms = %d, fade = %f", hz, amp, duration_ms, fade);
-	const auto r_hz = rounded_freq(hz);
-	const auto r_amp = rounded_amp(r_hz, amp);
-	rumble.pending_value_right.freq_low = r_hz;
-	rumble.pending_value_right.amp_low = r_amp;
-	rumble.duration_low_right = duration_ms;
-	rumble.stop_time_low_right = 0;
-	rumble.fade_low_right = fade;
+	rumble_set(rumble_left, rumble_high, hz, amp, duration_ms, fade);
 }
 
-void rumble_left_high(const float hz, const float amp, uint16_t duration_ms, float fade)
+void rumble_right_high(const float hz, const float amp, const uint16_t duration_ms, const float fade)
 {
-	// con_printf(CON_NORMAL, "rumble_left_high: hz = %f, amp = %f, duration_ms = %d, fade = %f", hz, amp, duration_ms, fade);
-	const auto r_hz = rounded_freq(hz);
-	const auto r_amp = rounded_amp(r_hz, amp);
-	rumble.pending_value_left.freq_high = r_hz;
-	rumble.pending_value_left.amp_high = r_amp;
-	rumble.duration_high_left = duration_ms;
-	rumble.stop_time_high_left = 0;
-	rumble.fade_high_left = fade;
-}
-
-void rumble_right_high(const float hz, const float amp, uint16_t duration_ms, float fade)
-{
-	// con_printf(CON_NORMAL, "rumble_right_high: hz = %f, amp = %f, duration_ms = %d, fade = %f", hz, amp, duration_ms, fade);
-	const auto r_hz = rounded_freq(hz);
-	const auto r_amp = rounded_amp(r_hz, amp);
-	rumble.pending_value_right.freq_high = r_hz;
-	rumble.pending_value_right.amp_high = r_amp;
-	rumble.duration_high_right = duration_ms;
-	rumble.stop_time_high_right = 0;
-	rumble.fade_high_right = fade;
+	rumble_set(rumble_right, rumble_high, hz, amp, duration_ms, fade);
 }
 
 void rumble_stop()
 {
-	// Stop only timerless rumble patterns,
-	if (rumble.stop_time_low_left == 0 && rumble.duration_low_left == 0) {
-		rumble.pending_value_left.freq_low = rumble.pending_value_left.amp_low = 0;
-	}
-	if (rumble.stop_time_low_right == 0 && rumble.duration_low_right == 0) {
-		rumble.pending_value_right.freq_low = rumble.pending_value_right.amp_low = 0;
-	}
-	if (rumble.stop_time_high_left == 0 && rumble.duration_high_left == 0) {
-		rumble.pending_value_left.freq_high = rumble.pending_value_left.amp_high = 0;
-	}
-	if (rumble.stop_time_high_right == 0 && rumble.duration_high_right == 0) {
-		rumble.pending_value_right.freq_high = rumble.pending_value_right.amp_high = 0;
-	}
+	// Stop only patterns without a timer.
+	rumble.for_each_pattern([](rumble_pattern &p) {
+		if (!p.timed())
+			p.silence();
+	});
 }
 
 }
