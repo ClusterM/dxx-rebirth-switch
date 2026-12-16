@@ -114,6 +114,10 @@ window_event_result event_poll()
 		if (state.highest_result == window_event_result::deleted)
 			break;
 	}
+#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK && SDL_MAJOR_VERSION == 2
+	if (state.highest_result != window_event_result::deleted && state.front_window == window_get_front() && !CGameArg.CtlNoJoystick)
+		state.highest_result = std::max(switch_poll_accelerometer(), state.highest_result);
+#endif
 	// Send the idle event if there were no other events (or they were ignored)
 	if (state.highest_result == window_event_result::ignored)
 	{
