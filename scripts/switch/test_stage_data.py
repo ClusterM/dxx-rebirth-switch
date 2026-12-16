@@ -27,7 +27,7 @@ class StagingTest(unittest.TestCase):
 
     def test_case_normalization_and_repeat_install(self):
         self.assertEqual(self.stage().returncode, 0)
-        installed = self.sd / "switch/dxx-rebirth/d1"
+        installed = self.sd / "switch/dxx-rebirth-data/d1"
         self.assertEqual({p.name for p in installed.iterdir()}, {"descent.hog", "descent.pig"})
         (installed / "saves").mkdir()
         pilot = installed / "saves/test.plr"

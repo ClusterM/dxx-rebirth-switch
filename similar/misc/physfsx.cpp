@@ -195,9 +195,9 @@ bool PHYSFSX_init(int argc, char *argv[])
 
 #ifdef __SWITCH__
 #if DXX_BUILD_DESCENT == 1
-	constexpr char game_dir[] = "switch/dxx-rebirth/d1";
+	constexpr char game_dir[] = "switch/dxx-rebirth-data/d1";
 #else
-	constexpr char game_dir[] = "switch/dxx-rebirth/d2";
+	constexpr char game_dir[] = "switch/dxx-rebirth-data/d2";
 #endif
 	const auto data_dir = std::string(switch_sdcard_root) + game_dir;
 	const auto user_dir = data_dir + "/saves";
