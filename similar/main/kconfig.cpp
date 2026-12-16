@@ -1325,7 +1325,7 @@ window_event_result kc_menu::event_handler(const d_event &event)
 #ifdef __SWITCH__
 	if (!changing && switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_X))
 	{
-		if (switch_controller_take_reset())
+		if (switch_controller_take_minus_combo())
 			kc_reset_to_defaults(*this);
 		else
 			mitems[citem].value = 255;
