@@ -324,6 +324,7 @@ window_event_result standard_handler(const d_event &event)
 				}
 #endif
 
+#ifndef __SWITCH__
 				case KEY_ALTED+KEY_ENTER:
 				case KEY_ALTED+KEY_PADENTER:
 					if (Game_wind)
@@ -357,6 +358,7 @@ window_event_result standard_handler(const d_event &event)
 					}
 #endif
 					return window_event_result::handled;
+#endif
 
 				case KEY_SHIFTED + KEY_ESC:
 					con_showup(Controls);

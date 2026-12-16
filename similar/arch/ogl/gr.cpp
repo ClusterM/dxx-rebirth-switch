@@ -36,7 +36,14 @@
 #include <algorithm>
 #include <errno.h>
 #include <SDL.h>
+#include <numeric>
+#include "switch-display.h"
 #include "game.h"
+#ifdef __SWITCH__
+#include "newmenu.h"
+#include "event.h"
+#include "screens.h"
+#endif
 #include "gr.h"
 #include "gamefont.h"
 #include "palette.h"
@@ -86,7 +93,9 @@ static DISPMANX_DISPLAY_HANDLE_T dispman_display=DISPMANX_NO_HANDLE;
 static int sdl_video_flags = SDL_OPENGL;
 #elif SDL_MAJOR_VERSION == 2
 SDL_Window *g_pRebirthSDLMainWindow;
+#ifndef __SWITCH__
 static int g_iRebirthWindowX, g_iRebirthWindowY;
+#endif
 #endif
 #endif
 static ogl_sync sync_helper;
@@ -126,6 +135,15 @@ static void gr_set_mode_from_window_size(SDL_Window *const SDLWindow)
 	assert(SDLWindow);
 	int w, h;
 	SDL_GL_GetDrawableSize(SDLWindow, &w, &h);
+#ifdef __SWITCH__
+	if (w < 320 || h < 200)
+		return;
+	const auto divisor = std::gcd(w, h);
+	CGameCfg.AspectX = h / divisor;
+	CGameCfg.AspectY = w / divisor;
+	Game_screen_mode = screen_mode(w, h);
+	con_printf(CON_NORMAL, "Switch drawable: %dx%d", w, h);
+#endif
 	gr_set_mode(screen_mode(w, h));
 }
 
@@ -136,6 +154,26 @@ void gr_set_mode_from_window_size()
 #endif
 
 }
+
+#ifdef __SWITCH__
+void dcx::switch_resize_game_screen(SDL_Window &window)
+{
+	int width{}, height{};
+	SDL_GL_GetDrawableSize(&window, &width, &height);
+	if (!grd_curscreen || width < 320 || height < 200 || screen_mode(width, height) == grd_curscreen->get_screen_mode())
+		return;
+	gr_set_mode_from_window_size(&window);
+	newmenu_free_background();
+	if (Game_wind)
+	{
+		const auto screen = Screen_mode;
+		Screen_mode = SCREEN_GAME;
+		init_cockpit();
+		Screen_mode = screen;
+	}
+	event_send(d_window_size_event{width, height});
+}
+#endif
 
 #if DXX_USE_OGLES && SDL_MAJOR_VERSION == 1 
 static EGLDisplay eglDisplay=EGL_NO_DISPLAY;
@@ -389,7 +427,7 @@ static int ogl_init_window(int w, int h)
 		Error("Could not set %dx%dx%d opengl video mode: %s\n", w, h, CGameArg.DbgBpp, SDL_GetError());
 #endif
 	}
-#elif SDL_MAJOR_VERSION == 2
+#elif SDL_MAJOR_VERSION == 2 && !defined(__SWITCH__)
 	const auto SDLWindow{g_pRebirthSDLMainWindow};
 	if (!(SDL_GetWindowFlags(SDLWindow) & SDL_WINDOW_FULLSCREEN))
 		SDL_SetWindowSize(SDLWindow, w, h);
@@ -509,7 +547,9 @@ namespace dcx {
 
 int gr_check_fullscreen(void)
 {
-#if SDL_MAJOR_VERSION == 1
+#if defined(__SWITCH__)
+	return 1;
+#elif SDL_MAJOR_VERSION == 1
 	return !!(sdl_video_flags & SDL_FULLSCREEN);
 #elif SDL_MAJOR_VERSION == 2
 	return !!(SDL_GetWindowFlags(g_pRebirthSDLMainWindow) & SDL_WINDOW_FULLSCREEN);
@@ -518,7 +558,9 @@ int gr_check_fullscreen(void)
 
 void gr_toggle_fullscreen()
 {
-#if SDL_MAJOR_VERSION == 1
+#if defined(__SWITCH__)
+	// The native window always fills the display.
+#elif SDL_MAJOR_VERSION == 1
 	const auto local_sdl_video_flags = (sdl_video_flags ^= SDL_FULLSCREEN);
 	if (gl_initialized)
 	{
@@ -851,6 +893,10 @@ int gr_init()
 		sdl_video_flags|=SDL_NOFRAME;
 #elif SDL_MAJOR_VERSION == 2
 	assert(!g_pRebirthSDLMainWindow);
+#ifdef __SWITCH__
+	constexpr unsigned sdl_window_flags = SDL_WINDOW_OPENGL | SDL_WINDOW_BORDERLESS;
+	const auto mode = switch_initial_display_mode();
+#else
 	unsigned sdl_window_flags = SDL_WINDOW_OPENGL;
 	if (CGameArg.SysNoBorders)
 		sdl_window_flags |= SDL_WINDOW_BORDERLESS;
@@ -860,10 +906,13 @@ int gr_init()
 	sdl_window_flags |= SDL_WINDOW_ALLOW_HIGHDPI;
 #endif
 	const auto mode{Game_screen_mode};
+#endif
 	const auto SDLWindow = SDL_CreateWindow(DESCENT_VERSION, SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, SM_W(mode), SM_H(mode), sdl_window_flags);
 	if (!SDLWindow)
 		return -1;
+#ifndef __SWITCH__
 	SDL_GetWindowPosition(SDLWindow, &g_iRebirthWindowX, &g_iRebirthWindowY);
+#endif
 	g_pRebirthSDLMainWindow = SDLWindow;
 	if (!SDL_GL_CreateContext(SDLWindow))
 		Error("Failed to create SDL GL context: %s", SDL_GetError());
