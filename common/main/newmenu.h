@@ -115,6 +115,10 @@ public:
 		{
 		}
 		ntstring<NM_MAX_TEXT_LEN> &saved_text;
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+		// A start-level slider stores a zero-based index and displays a one-based level.
+		bool switch_level_input{};
+#endif
 	};
 private:
 	static void check_union_type(const nm_type current_type, const nm_type static_type)

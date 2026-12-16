@@ -84,6 +84,11 @@ void gamecontroller_close();
 bool gamecontroller_translate_menu_key(unsigned button);
 
 extern int num_controllers;
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+bool switch_controller_button_down(const d_event &, SDL_GameControllerButton);
+bool switch_controller_take_reset();
+bool switch_controller_reordering();
+#endif
 #endif
 
 #endif
