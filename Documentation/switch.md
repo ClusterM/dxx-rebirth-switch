@@ -13,9 +13,11 @@ bash scripts/switch/build.sh
 bash scripts/switch/stage-sd.sh
 ```
 
-The build embeds a Homebrew Menu icon in each NRO using the PNG in the corresponding game's source directory. The staging command puts both NROs in their own Homebrew Menu folders under `build/switch/sd` and adds a shared TiMidity instrument bank. Copy the contents to your SD card. The package does not contain either game's retail files. Keep the `switch/dxx-rebirth/timidity` directory on the card for MIDI playback.
+The build embeds a Homebrew Menu icon in each NRO using the PNG in the corresponding game's source directory. Staging puts `d1x-rebirth.nro` and `d2x-rebirth.nro` directly in `build/switch/sd/switch/`. Copy the contents of `build/switch/sd/` to your SD card. The shared TiMidity instrument bank lives in `switch/dxx-rebirth-data/timidity/`.
 
-Install your own game data under `switch/dxx-rebirth/d1/` and/or `switch/dxx-rebirth/d2/`. For PC retail installations, the following copies just the relevant assets (including optional Descent II movies) and leaves the source installations untouched:
+If you are upgrading, rename the existing `switch/dxx-rebirth/` directory to `switch/dxx-rebirth-data/` before copying the new package to preserve your game data, pilots, saves, and settings. Remove the old NRO copies in `switch/d1x-rebirth/` and `switch/d2x-rebirth/` once the new files are in place.
+
+Install your own game data under `switch/dxx-rebirth-data/d1/` and/or `switch/dxx-rebirth-data/d2/`. The following command copies the relevant assets from PC retail installations, including optional Descent II movies.
 
 ```sh
 python3 scripts/switch/stage-data.py build/switch/test-sd \
@@ -90,7 +92,7 @@ For a separate Ryujinx 1.4 test profile, create a fresh directory and point its 
 mkdir -p build/switch/ryujinx
 ln -s "$PWD/build/switch/test-sd" build/switch/ryujinx/sdcard
 Ryujinx --no-gui --root-data-dir "$PWD/build/switch/ryujinx" \
-    --enable-keyboard --enable-mouse "$PWD/build/switch/d1x-rebirth.nro"
+    --enable-keyboard --enable-mouse "$PWD/build/switch/test-sd/switch/d1x-rebirth.nro"
 ```
 
 Run `d2x-rebirth.nro` the same way.
