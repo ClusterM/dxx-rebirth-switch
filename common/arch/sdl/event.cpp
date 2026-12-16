@@ -15,6 +15,9 @@
 #include <SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
+#ifdef __SWITCH__
+#include <utility>
+#endif
 #include "event.h"
 #include "key.h"
 #include "mouse.h"
@@ -46,10 +49,40 @@ struct event_poll_state
 #if SDL_MAJOR_VERSION == 2
 extern SDL_Window *g_pRebirthSDLMainWindow;
 
+#ifdef __SWITCH__
+static bool capture_game_touch{};
+static bool switch_lost_game_focus{};
+static AppletHookCookie game_focus_hook{};
+
+static void switch_game_focus_changed(const AppletHookType type, void *)
+{
+	if (type == AppletHookType_OnResume ||
+		(type == AppletHookType_OnFocusState && appletGetFocusState() != AppletFocusState_InFocus))
+		switch_lost_game_focus = true;
+}
+
+void event_capture_game_touch(const bool capture)
+{
+	if (capture == capture_game_touch)
+		return;
+	capture_game_touch = capture;
+	switch_lost_game_focus = false;
+	if (capture)
+		appletHook(&game_focus_hook, switch_game_focus_changed, nullptr);
+	else
+		appletUnhook(&game_focus_hook);
+}
+#endif
+
 static void windowevent_handler(const SDL_WindowEvent &windowevent)
 {
 	switch (windowevent.event)
 	{
+#ifdef __SWITCH__
+		case SDL_WINDOWEVENT_FOCUS_LOST:
+			event_send(d_event{event_type::input_focus_lost});
+			break;
+#endif
 		case SDL_WINDOWEVENT_SIZE_CHANGED:
 			{
 #if defined(__SWITCH__) && DXX_USE_OGL
@@ -87,6 +120,8 @@ window_event_result event_poll()
 
 #ifdef __SWITCH__
 	SDL_PumpEvents();
+	if (std::exchange(switch_lost_game_focus, false))
+		state.highest_result = event_send(d_event{event_type::input_focus_lost});
 	if (g_pRebirthSDLMainWindow)
 		switch_update_display_window(*g_pRebirthSDLMainWindow);
 #endif
@@ -157,15 +192,39 @@ void event_poll_state::process_event_batch(const std::ranges::subrange<const SDL
 				break;
 			case SDL_MOUSEBUTTONDOWN:
 			case SDL_MOUSEBUTTONUP:
+#ifdef __SWITCH__
+				if (capture_game_touch && event.button.which == SDL_TOUCH_MOUSEID)
+					continue;
+#endif
 				if (CGameArg.CtlNoMouse)
 					continue;
 				result = mouse_button_handler(&event.button);
 				break;
 			case SDL_MOUSEMOTION:
+#ifdef __SWITCH__
+				if (capture_game_touch && event.motion.which == SDL_TOUCH_MOUSEID)
+					continue;
+#endif
 				if (CGameArg.CtlNoMouse)
 					continue;
 				result = mouse_motion_handler(&event.motion);
 				break;
+#ifdef __SWITCH__
+			case SDL_FINGERDOWN:
+			case SDL_FINGERMOTION:
+			case SDL_FINGERUP:
+			{
+				if (!capture_game_touch || event.tfinger.touchId == SDL_MOUSE_TOUCHID)
+					continue;
+				const auto type = event.type == SDL_FINGERDOWN ? event_type::touch_down
+					: event.type == SDL_FINGERUP ? event_type::touch_up : event_type::touch_moved;
+				result = event_send(d_touch_event{type, event.tfinger.fingerId, event.tfinger.x, event.tfinger.y});
+				break;
+			}
+			case SDL_APP_WILLENTERBACKGROUND:
+				result = event_send(d_event{event_type::input_focus_lost});
+				break;
+#endif
 #if DXX_MAX_JOYSTICKS
 #if SDL_MAJOR_VERSION == 2
 #if DXX_MAX_BUTTONS_PER_JOYSTICK
