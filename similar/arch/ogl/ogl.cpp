@@ -1444,7 +1444,7 @@ void gr_flip(void)
 	if (switch_vr_active())
 	{
 		ogl_end_frame();
-		const scoped_switch_vr_view full_frame{switch_vr_view::mono};
+		const scoped_switch_vr_view full_frame{switch_vr_view::both_eyes};
 		ogl_do_palfx();
 	}
 	else

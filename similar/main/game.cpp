@@ -881,6 +881,9 @@ unsigned write_screenshot_png(PHYSFS_File *const file, const struct tm *const tm
 	const unsigned bufsize = bm_w * bm_h * 3;
 	const auto buf = std::make_unique<uint8_t[]>(bufsize);
 	const auto begin_byte_buffer = buf.get();
+#if defined(__SWITCH__)
+	const scoped_switch_vr_screenshot composed_frame;
+#endif
 	glReadPixels(0, 0, bm_w, bm_h, GL_RGB, GL_UNSIGNED_BYTE, begin_byte_buffer);
 #else
 	const unsigned bufsize = bitmap.bm_rowsize * bm_h;
