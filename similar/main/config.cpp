@@ -192,6 +192,17 @@ static void read_config_number(T &value, const std::string_view text)
 
 #endif
 
+#ifdef __SWITCH__
+#define DXX_DISPLAY_CFG_TEXT(VERB_d)
+#else
+#define DXX_DISPLAY_CFG_TEXT(VERB_d)	\
+	VERB_d(ResolutionXStr, SM_W(Game_screen_mode))	\
+	VERB_d(ResolutionYStr, SM_H(Game_screen_mode))	\
+	VERB_d(AspectXStr, CGameCfg.AspectX)	\
+	VERB_d(AspectYStr, CGameCfg.AspectY)	\
+	VERB_d(WindowModeStr, CGameCfg.WindowMode)
+#endif
+
 #define DXX_DESCENT_CFG_TEXT(VERB_d,VERB_s)	\
 	VERB_d(DigiVolumeStr, CGameCfg.DigiVolume)	\
 	VERB_d(MusicVolumeStr, CGameCfg.MusicVolume)	\
@@ -210,11 +221,7 @@ static void read_config_number(T &value, const std::string_view text)
 	VERB_d(GammaLevelStr, CGameCfg.GammaLevel)	\
 	VERB_s(LastPlayerStr, InterfaceUniqueState.PilotName.a)	\
 	VERB_s(LastMissionStr, CGameCfg.LastMission)	\
-	VERB_d(ResolutionXStr, SM_W(Game_screen_mode))	\
-	VERB_d(ResolutionYStr, SM_H(Game_screen_mode))	\
-	VERB_d(AspectXStr, CGameCfg.AspectX)	\
-	VERB_d(AspectYStr, CGameCfg.AspectY)	\
-	VERB_d(WindowModeStr, CGameCfg.WindowMode)	\
+	DXX_DISPLAY_CFG_TEXT(VERB_d)	\
 	VERB_d(TexFiltStr, underlying_value(CGameCfg.TexFilt))	\
 	VERB_d(TexAnisStr, CGameCfg.TexAnisotropy)	\
 	D2X_DESCENT_CFG_TEXT(VERB_d)	\
@@ -466,6 +473,7 @@ void ReadConfigFile(CCfg &CGameCfg, Cfg &GameCfg)
 			GameCfg.LastPlayer.copy_lower(std::span(value, std::distance(value, eol)));
 		else if (compare_nonterminated_name(name, LastMissionStr))
 			convert_string(CGameCfg.LastMission, value, eol);
+#ifndef __SWITCH__
 		else if (compare_nonterminated_name(name, ResolutionXStr))
 			read_config_number(CGameCfg.ResolutionX, numeric_value);
 		else if (compare_nonterminated_name(name, ResolutionYStr))
@@ -476,6 +484,7 @@ void ReadConfigFile(CCfg &CGameCfg, Cfg &GameCfg)
 			read_config_number(CGameCfg.AspectY, numeric_value);
 		else if (compare_nonterminated_name(name, WindowModeStr))
 			read_config_number(CGameCfg.WindowMode, numeric_value);
+#endif
 		else if (compare_nonterminated_name(name, TexFiltStr))
 		{
 			if (auto r = parse_config_number<uint8_t>(numeric_value))

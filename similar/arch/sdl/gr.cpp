@@ -16,6 +16,7 @@
 #include <limits.h>
 #include <math.h>
 #include <SDL.h>
+#include "switch-display.h"
 #include "gr.h"
 #include "grdef.h"
 #include "palette.h"
@@ -160,12 +161,17 @@ int gr_set_mode(screen_mode mode)
 #ifdef __SWITCH__
 		// The Switch video driver needs EGL loaded before it can create
 		// its single, focused window. Only SDL's presenter uses GLES2.
-		const auto flags = SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN_DESKTOP;
+		const auto flags = SDL_WINDOW_OPENGL | SDL_WINDOW_BORDERLESS;
+		const auto display_mode = switch_initial_display_mode();
 #else
 		const unsigned flags = (!CGameCfg.WindowMode && !CGameArg.SysWindow ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0)
 			| (CGameArg.SysNoBorders ? SDL_WINDOW_BORDERLESS : 0);
 #endif
+#ifdef __SWITCH__
+		g_pRebirthSDLMainWindow = SDL_CreateWindow(DESCENT_VERSION, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, SM_W(display_mode), SM_H(display_mode), flags);
+#else
 		g_pRebirthSDLMainWindow = SDL_CreateWindow(DESCENT_VERSION, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h, flags);
+#endif
 		if (!g_pRebirthSDLMainWindow)
 			Error("Cannot create SDL window: %s", SDL_GetError());
 		renderer = SDL_CreateRenderer(g_pRebirthSDLMainWindow, -1, 0);
@@ -214,7 +220,9 @@ namespace dcx {
 
 int gr_check_fullscreen(void)
 {
-#if SDL_MAJOR_VERSION == 1
+#if defined(__SWITCH__)
+	return 1;
+#elif SDL_MAJOR_VERSION == 1
 	return !!(sdl_video_flags & SDL_FULLSCREEN);
 #else
 	return !!(SDL_GetWindowFlags(g_pRebirthSDLMainWindow) & SDL_WINDOW_FULLSCREEN);
