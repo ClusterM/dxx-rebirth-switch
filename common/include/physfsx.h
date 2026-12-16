@@ -20,6 +20,10 @@
 #include <ranges>
 #include <span>
 #include <stdarg.h>
+#ifdef __SWITCH__
+#include <string>
+#include <string_view>
+#endif
 #include <type_traits>
 
 // When PhysicsFS can *easily* be built as a framework on Mac OS X,
@@ -499,6 +503,13 @@ int PHYSFSX_exists_ignorecase(char *filename);
 extern void PHYSFSX_listSearchPathContent();
 [[nodiscard]]
 int PHYSFSX_getRealPath(const char *stdPath, std::array<char, PATH_MAX> &realPath);
+
+#ifdef __SWITCH__
+inline constexpr std::string_view switch_sdcard_root = "sdmc:/";
+inline constexpr char switch_sdcard_mount[] = "__dxx_sdcard";
+[[nodiscard]]
+std::string PHYSFSX_switch_sdcard_path(std::string_view native_path);
+#endif
 
 class PHYSFS_unowned_storage_mount_deleter
 {

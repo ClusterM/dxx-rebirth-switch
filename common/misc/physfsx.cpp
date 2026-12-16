@@ -6,6 +6,9 @@
  */
 
 #include "dxxsconf.h"
+#ifdef __SWITCH__
+#include <filesystem>
+#endif
 #include "args.h"
 #include "compiler-poison.h"
 #include "console.h"
@@ -260,6 +263,18 @@ int PHYSFSX_getRealPath(const char *stdPath, std::array<char, PATH_MAX> &realPat
 #endif
 	return 1;
 }
+
+#ifdef __SWITCH__
+std::string PHYSFSX_switch_sdcard_path(const std::string_view native_path)
+{
+	if (!native_path.starts_with(switch_sdcard_root))
+		return {};
+	auto path = std::filesystem::path(native_path.substr(switch_sdcard_root.size() - 1)).lexically_normal().generic_string();
+	if (path.ends_with('/'))
+		path.pop_back();
+	return switch_sdcard_mount + path;
+}
+#endif
 
 int PHYSFSX_rename(const char *oldpath, const char *newpath)
 {
