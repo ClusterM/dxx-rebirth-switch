@@ -949,7 +949,6 @@ static game_menu_action do_switch_game_menu(const bool allow_saveload)
 {
 	using action = game_menu_action;
 	const std::pair<action, const char *> entries[]{
-		{action::abort, "Abort Game"},
 		{action::options, TXT_OPTIONS_},
 		{action::save, "Save Game..."},
 		{action::load, TXT_LOAD_GAME},
@@ -964,6 +963,7 @@ static game_menu_action do_switch_game_menu(const bool allow_saveload)
 #if DXX_USE_SDLMIXER
 		{action::jukebox, "Jukebox..."},
 #endif
+		{action::abort, "Abort Game"},
 	};
 	std::array<newmenu_item, std::size(entries)> items;
 	std::array<action, std::size(entries)> actions;
@@ -981,6 +981,8 @@ static game_menu_action do_switch_game_menu(const bool allow_saveload)
 			return 0;
 		switch (actions[static_cast<const d_select_event &>(event).citem])
 		{
+			case action::abort:
+				return nm_messagebox_str(menu_title{nullptr}, nm_messagebox_tie(TXT_NO, TXT_YES), menu_subtitle{TXT_ABORT_GAME}) == 1 ? 0 : 1;
 			case action::record_demo:
 				return toggle_demo_recording() ? 0 : 1;
 #if DXX_BUILD_DESCENT == 2
