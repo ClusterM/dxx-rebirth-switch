@@ -24,6 +24,7 @@
 #include "texmap.h"  // for init_interface_vars_to_assembler()
 #endif
 #include "gr.h"
+#include "switch-vr.h"
 
 namespace dcx {
 
@@ -44,7 +45,14 @@ void g3_start_frame(grs_canvas &canvas)
 
 	//compute aspect ratio for this canvas
 
-	s = fixmuldiv(grd_curscreen->sc_aspect,Canvas_height,Canvas_width);
+	auto aspect = grd_curscreen->sc_aspect;
+#if defined(__SWITCH__) && DXX_USE_OGL
+	// The distortion mesh samples each eye in square lens space.
+	const bool vr_world = switch_vr_world_view();
+	if (vr_world)
+		aspect = fixdiv(SWIDTH, SHEIGHT);
+#endif
+	s = fixmuldiv(aspect,Canvas_height,Canvas_width);
 
 	if (s <= f1_0) {	   //scale x
 		Window_scale.x = s;
@@ -55,6 +63,14 @@ void g3_start_frame(grs_canvas &canvas)
 		Window_scale.x = f1_0;
 	}
 	
+#if defined(__SWITCH__) && DXX_USE_OGL
+	if (vr_world)
+	{
+		const auto scale = switch_vr_world_scale();
+		Window_scale.x = fixmul(Window_scale.x, scale);
+		Window_scale.y = fixmul(Window_scale.y, scale);
+	}
+#endif
 	Window_scale.z = f1_0;		//always 1
 
 #if DXX_USE_OGL

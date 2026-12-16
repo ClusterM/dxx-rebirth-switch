@@ -53,6 +53,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "playsave.h"
 #include "automap.h"
 #include "switch-keyboard.h"
+#include "switch-vr.h"
 #include "mission.h"
 #include "gameseq.h"
 #include "args.h"
@@ -776,8 +777,43 @@ static void show_one_extra_view(grs_canvas &canvas, const gauge_inset_window_vie
 uint8_t BigWindowSwitch;
 #endif
 
-//render a frame for the game
-void game_render_frame_mono(const d_robot_info_array &Robot_info, const control_info &Controls)
+namespace {
+
+void render_game_view(const d_robot_info_array &Robot_info, grs_canvas &canvas, window_rendered_data &window,
+	[[maybe_unused]] const bool draw_names = true)
+{
+#if defined(__SWITCH__) && DXX_USE_OGL
+	if (switch_vr_active())
+	{
+		window_rendered_data left_window;
+		const auto eye_offset = switch_vr_eye_offset();
+		for (const auto eye : {switch_vr_view::left, switch_vr_view::right})
+		{
+			const scoped_switch_vr_view view{eye};
+			const bool left = eye == switch_vr_view::left;
+			render_frame(canvas, left ? -eye_offset : eye_offset,
+				left ? left_window : window);
+			if (draw_names && Endlevel_sequence == endlevel_sequence::off)
+				show_HUD_names(Robot_info, canvas,
+					Newdemo_state == ND_STATE_PLAYBACK ? Newdemo_game_mode : Game_mode);
+		}
+		return;
+	}
+#else
+	(void)Robot_info;
+#endif
+#if DXX_USE_STEREOSCOPIC_RENDER
+	if (VR_stereo != StereoFormat::None)
+	{
+		render_frame(canvas, -VR_eye_width, window);
+		render_frame(canvas, +VR_eye_width, window);
+		return;
+	}
+#endif
+	render_frame(canvas, 0, window);
+}
+
+void draw_game_frame(const d_robot_info_array &Robot_info, const control_info &Controls)
 {
 	int no_draw_hud{0};
 
@@ -805,20 +841,13 @@ void game_render_frame_mono(const d_robot_info_array &Robot_info, const control_
 		Viewer = gimobj;
 
 		window_rendered_data window;
-#if DXX_USE_STEREOSCOPIC_RENDER
-		if (VR_stereo != StereoFormat::None)
-		{
-			render_frame(canvas, -VR_eye_width, window);
-			render_frame(canvas, +VR_eye_width, window);
-		}
-		else
-#endif
-		{
-			render_frame(canvas, 0, window);
-		}
+		render_game_view(Robot_info, canvas, window);
 
 		wake_up_rendered_objects(*Viewer, window);
-		show_HUD_names(Robot_info, canvas, Game_mode);
+#if defined(__SWITCH__) && DXX_USE_OGL
+		if (!switch_vr_active())
+#endif
+			show_HUD_names(Robot_info, canvas, Game_mode);
 
 		Viewer = viewer_save;
 
@@ -838,7 +867,11 @@ void game_render_frame_mono(const d_robot_info_array &Robot_info, const control_
 #endif
 	{
 #if DXX_BUILD_DESCENT == 2
-		if (BigWindowSwitch)
+		if (BigWindowSwitch
+#if defined(__SWITCH__) && DXX_USE_OGL
+			&& !switch_vr_active()
+#endif
+		)
 		{
 			force_cockpit_redraw=1;
 			PlayerCfg.CockpitMode[1] = (Rear_view ? cockpit_mode_t::rear_view : cockpit_mode_t::full_cockpit);
@@ -847,17 +880,7 @@ void game_render_frame_mono(const d_robot_info_array &Robot_info, const control_
 		}
 #endif
 		window_rendered_data window;
-#if DXX_USE_STEREOSCOPIC_RENDER
-		if (VR_stereo != StereoFormat::None)
-		{
-			render_frame(canvas, -VR_eye_width, window);
-			render_frame(canvas, +VR_eye_width, window);
-		}
-		else
-#endif
-		{
-			render_frame(canvas, 0, window);
-		}
+		render_game_view(Robot_info, canvas, window, !Rear_view && PlayerCfg.HudMode != HudType::Hidden);
 	}
 	}
 	gr_set_default_canvas();
@@ -912,10 +935,38 @@ void game_render_frame_mono(const d_robot_info_array &Robot_info, const control_
 
 }
 
+// Render a frame for the game.
+void game_render_frame_mono(const d_robot_info_array &Robot_info, const control_info &Controls)
+{
+#if defined(__SWITCH__) && DXX_USE_OGL
+	if (switch_vr_active())
+	{
+		const auto previous_cockpit = std::exchange(PlayerCfg.CockpitMode[1], cockpit_mode_t::full_screen);
+		const auto previous_x = FNTScaleX;
+		const auto previous_y = FNTScaleY;
+		// The full HUD is drawn inside the central part of each lens.
+		FNTScaleX.reset(previous_x * 1.4f);
+		FNTScaleY.reset(previous_y * 1.4f);
+		draw_game_frame(Robot_info, Controls);
+		FNTScaleX = previous_x;
+		FNTScaleY = previous_y;
+		PlayerCfg.CockpitMode[1] = previous_cockpit;
+		return;
+	}
+#endif
+	draw_game_frame(Robot_info, Controls);
+}
+
+}
+
 void toggle_cockpit()
 {
 	if (Rear_view || Player_dead_state != player_dead_state::no)
 		return;
+#if defined(__SWITCH__) && DXX_USE_OGL
+	if (switch_vr_active())
+		return;
+#endif
 #if DXX_USE_STEREOSCOPIC_RENDER
 	if (VR_stereo != StereoFormat::None)
 		return;

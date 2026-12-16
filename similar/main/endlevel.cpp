@@ -89,6 +89,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 
 #ifdef __SWITCH__
 #include "switch-controller.h"
+#include "switch-vr.h"
 #endif
 
 using std::min;
@@ -609,7 +610,11 @@ static void render_external_scene(fvcobjptridx &vcobjptridx, grs_canvas &canvas,
 	if (eye_offset)
 		vm_vec_scale_add2(Viewer_eye,Viewer->orient.rvec,eye_offset);
 
-	g3_set_view_matrix(Viewer->pos,Viewer->orient,Render_zoom);
+	g3_set_view_matrix(
+#if defined(__SWITCH__) && DXX_USE_OGL
+		switch_vr_world_view() ? Viewer_eye :
+#endif
+		Viewer->pos, Viewer->orient, Render_zoom);
 
 	//g3_draw_horizon(BM_XRGB(0,0,0),BM_XRGB(16,16,16));		//,-1);
 	gr_clear_canvas(canvas, BM_XRGB(0,0,0));
@@ -1163,12 +1168,22 @@ namespace {
 static void endlevel_render_mine(const d_level_shared_segment_state &LevelSharedSegmentState, grs_canvas &canvas, fix eye_offset)
 {
 	auto Viewer_eye = Viewer->pos;
+	const auto view_orientation = Endlevel_sequence == endlevel_sequence::lookback
+		? vm_matrix_x_matrix(Viewer->orient, vm_angles_2_matrix(vms_angvec{0, 0, INT16_MAX}))
+		: Viewer->orient;
 
 	if (Viewer->type == object_type::OBJ_PLAYER )
 		vm_vec_scale_add2(Viewer_eye,Viewer->orient.fvec,(Viewer->size*3)/4);
 
 	if (eye_offset)
-		vm_vec_scale_add2(Viewer_eye,Viewer->orient.rvec,eye_offset);
+	{
+		const auto &right =
+#if defined(__SWITCH__) && DXX_USE_OGL
+			switch_vr_world_view() ? view_orientation.rvec :
+#endif
+			Viewer->orient.rvec;
+		vm_vec_scale_add2(Viewer_eye, right, eye_offset);
+	}
 
 #if DXX_USE_EDITOR
 	if (EditorWindow)
@@ -1186,9 +1201,7 @@ static void endlevel_render_mine(const d_level_shared_segment_state &LevelShared
 			start_seg_num = Viewer->segnum;
 	}
 
-	g3_set_view_matrix(Viewer_eye, Endlevel_sequence == endlevel_sequence::lookback
-		? vm_matrix_x_matrix(Viewer->orient, vm_angles_2_matrix(vms_angvec{0, 0, INT16_MAX}))
-		: Viewer->orient, Render_zoom);
+	g3_set_view_matrix(Viewer_eye, view_orientation, Render_zoom);
 
 	window_rendered_data window;
 	render_mine(canvas, Viewer_eye, start_seg_num, eye_offset, window);
