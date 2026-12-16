@@ -184,6 +184,9 @@ struct player_config : prohibit_void_ptr<>
 	enumerated_array<int, 6, player_config_joystick_index> JoystickDead;
 	enumerated_array<int, 6, player_config_joystick_index> JoystickLinear;
 	enumerated_array<int, 6, player_config_joystick_index> JoystickSpeed;
+#if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
+	switch_accelerometer_config Accelerometer;
+#endif
 	ubyte MouseFlightSim;
 	enumerated_array<int, 6, player_config_mouse_index> MouseSens;
 	enumerated_array<int, 6, player_config_mouse_index> MouseOverrun;

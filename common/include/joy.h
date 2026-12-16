@@ -16,6 +16,11 @@
 #include "dsx-ns.h"
 #include "fwd-event.h"
 
+#ifdef __SWITCH__
+#include <array>
+#include <optional>
+#endif
+
 #if DXX_MAX_JOYSTICKS
 #include <SDL.h>
 
@@ -71,6 +76,28 @@ window_event_result joy_axisbutton_handler(const SDL_JoyAxisEvent *jae);
 
 #if DXX_MAX_JOYSTICKS
 #if SDL_MAJOR_VERSION == 2
+
+#if DXX_MAX_AXES_PER_JOYSTICK
+#ifdef __SWITCH__
+constexpr unsigned switch_accelerometer_ax{SDL_CONTROLLER_AXIS_MAX};
+constexpr unsigned switch_accelerometer_ay{switch_accelerometer_ax + 1};
+constexpr unsigned gamecontroller_axis_count{switch_accelerometer_ay + 1};
+constexpr int switch_accelerometer_turn_mdeg{360000};
+
+struct switch_accelerometer_config
+{
+	bool ay_enabled{};
+	std::optional<int> ay_zero_mdeg;
+};
+
+void switch_configure_accelerometer(const switch_accelerometer_config &);
+std::optional<int> switch_capture_ay_zero();
+std::array<int, 2> switch_accelerometer_axes();
+window_event_result switch_poll_accelerometer();
+#else
+constexpr unsigned gamecontroller_axis_count{SDL_CONTROLLER_AXIS_MAX};
+#endif
+#endif
 
 window_event_result gc_button_handler(const SDL_ControllerButtonEvent *cbe);
 window_event_result gc_axis_handler(const SDL_ControllerAxisEvent *cae);
