@@ -11,6 +11,7 @@ If you buy the retail data from GOG, the easiest way to get the required data fi
 Once you have the game data files, whether the free shareware data or the paid retail data, you must place them in a directory where Rebirth will find them.  Rebirth defaults to checking a platform-specific directory.  If your platform is:
 
 - Windows or Mac OS X: Place the data files in the same directory as the game's executable.
+- Nintendo Switch: Use `sdmc:/switch/dxx-rebirth/d1/` or `sdmc:/switch/dxx-rebirth/d2/`. See the [Switch build and SD card instructions](Documentation/switch.md).
 - Linux, BSD: Place the data files in the sharepath directory set at build time.  The default is `${prefix}/share/games/${program}`, which would typically expand to `/usr/share/games/d1x` (for D1X-Rebirth) or `/usr/share/games/d2x` (for D2X-Rebirth).
 
 For all platforms, if you pass the command line option `-hogdir DIRECTORY`, the game will search the directory named `DIRECTORY` in addition to searching the platform-specific directory.

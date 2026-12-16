@@ -140,6 +140,10 @@ window_event_result mouse_button_handler(const SDL_MouseButtonEvent *const mbe)
 	const auto button = button_remap[button_idx];
 	const auto mbe_state = mbe->state;
 	Mouse.cursor_time = now;
+#if defined(__SWITCH__) && SDL_MAJOR_VERSION == 2
+	Mouse.x = mbe->x;
+	Mouse.y = mbe->y;
+#endif
 
 	const auto pressed = mbe_state != SDL_RELEASED;
 	if (pressed) {
@@ -158,8 +162,15 @@ window_event_result mouse_button_handler(const SDL_MouseButtonEvent *const mbe)
 window_event_result mouse_motion_handler(const SDL_MouseMotionEvent *const mme)
 {
 	Mouse.cursor_time = timer_query();
+#if defined(__SWITCH__) && SDL_MAJOR_VERSION == 2
+	// SDL scales absolute event coordinates to the renderer's logical
+	// viewport. Keep raw relative movement for flight controls below.
+	Mouse.x = mme->x;
+	Mouse.y = mme->y;
+#else
 	Mouse.x += mme->xrel;
 	Mouse.y += mme->yrel;
+#endif
 	
 	// z handled in mouse_button_handler
 	const d_event_mouse_moved event{event_type::mouse_moved, mme->xrel, mme->yrel, 0};
@@ -174,6 +185,16 @@ void mouse_flush()	// clears all mice events...
 //	event_poll();
 	static_cast<flushable_mouseinfo &>(Mouse) = {};
 	SDL_GetMouseState(&Mouse.x, &Mouse.y); // necessary because polling only gives us the delta.
+#if defined(__SWITCH__) && !DXX_USE_OGL && SDL_VERSION_ATLEAST(2, 0, 18)
+	if (g_pRebirthSDLMainWindow)
+		if (const auto renderer = SDL_GetRenderer(g_pRebirthSDLMainWindow))
+		{
+			float x, y;
+			SDL_RenderWindowToLogical(renderer, Mouse.x, Mouse.y, &x, &y);
+			Mouse.x = static_cast<int>(x);
+			Mouse.y = static_cast<int>(y);
+		}
+#endif
 }
 
 //========================================================================

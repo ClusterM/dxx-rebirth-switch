@@ -27,7 +27,7 @@
 #include "gamefont.h"
 #include "args.h"
 #include "config.h"
-#include "palette.h"
+#include "mouse.h"
 
 #include "compiler-range_for.h"
 #include "d_range.h"
@@ -37,9 +37,12 @@ using std::min;
 
 namespace dcx {
 
-static int sdl_video_flags = SDL_SWSURFACE | SDL_HWPALETTE | SDL_DOUBLEBUF;
-static SDL_Surface *screen, *canvas;
+static SDL_Surface *canvas;
 static int gr_installed;
+
+#if SDL_MAJOR_VERSION == 1
+static int sdl_video_flags = SDL_SWSURFACE | SDL_HWPALETTE | SDL_DOUBLEBUF;
+static SDL_Surface *screen;
 
 void gr_flip()
 {
@@ -79,6 +82,42 @@ uint_fast32_t gr_list_modes(std::array<screen_mode, 50> &gsmodes)
 		return modesnum;
 	}
 }
+#elif SDL_MAJOR_VERSION == 2
+SDL_Window *g_pRebirthSDLMainWindow;
+static SDL_Renderer *renderer;
+static SDL_Texture *frame;
+static std::array<uint32_t, 256> frame_palette;
+
+void gr_flip()
+{
+	void *pixels;
+	int pitch;
+	if (SDL_LockTexture(frame, nullptr, &pixels, &pitch) < 0)
+		Error("Cannot lock frame texture: %s", SDL_GetError());
+	auto dst = static_cast<uint8_t *>(pixels);
+	auto src = static_cast<const uint8_t *>(canvas->pixels);
+	for (int y = 0; y < canvas->h; ++y, src += canvas->pitch, dst += pitch)
+		std::transform(src, src + canvas->w, reinterpret_cast<uint32_t *>(dst),
+			[](uint8_t index) { return frame_palette[index]; });
+	SDL_UnlockTexture(frame);
+	SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+	if (SDL_RenderClear(renderer) < 0 || SDL_RenderCopy(renderer, frame, nullptr, nullptr) < 0)
+		Error("Cannot present frame texture: %s", SDL_GetError());
+#ifdef __SWITCH__
+	// The Switch video driver has no native mouse cursor.
+	if (SDL_ShowCursor(SDL_QUERY) == SDL_ENABLE)
+	{
+		const auto [x, y, z] = mouse_get_pos();
+		const SDL_Point cursor[]{{x, y}, {x, y + 12}, {x + 3, y + 9}, {x + 8, y + 9}, {x, y}};
+		SDL_RenderDrawLines(renderer, cursor, std::size(cursor));
+		SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+		SDL_RenderDrawLine(renderer, x + 1, y + 2, x + 1, y + 9);
+		SDL_RenderDrawLine(renderer, x + 2, y + 4, x + 5, y + 7);
+	}
+#endif
+	SDL_RenderPresent(renderer);
+}
+#endif
 
 }
 
@@ -86,6 +125,7 @@ namespace dsx {
 
 int gr_set_mode(screen_mode mode)
 {
+#if SDL_MAJOR_VERSION == 1
 	screen=NULL;
 
 	SDL_WM_SetCaption(DESCENT_VERSION, DXX_SDL_WINDOW_CAPTION);
@@ -113,6 +153,38 @@ int gr_set_mode(screen_mode mode)
 	}
 
 	canvas = SDL_CreateRGBSurface(sdl_video_flags, w, h, 8, 0, 0, 0, 0);
+#elif SDL_MAJOR_VERSION == 2
+	const unsigned w = SM_W(mode), h = SM_H(mode);
+	if (!g_pRebirthSDLMainWindow)
+	{
+#ifdef __SWITCH__
+		// The Switch video driver needs EGL loaded before it can create
+		// its single, focused window. Only SDL's presenter uses GLES2.
+		const auto flags = SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN_DESKTOP;
+#else
+		const unsigned flags = (!CGameCfg.WindowMode && !CGameArg.SysWindow ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0)
+			| (CGameArg.SysNoBorders ? SDL_WINDOW_BORDERLESS : 0);
+#endif
+		g_pRebirthSDLMainWindow = SDL_CreateWindow(DESCENT_VERSION, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h, flags);
+		if (!g_pRebirthSDLMainWindow)
+			Error("Cannot create SDL window: %s", SDL_GetError());
+		renderer = SDL_CreateRenderer(g_pRebirthSDLMainWindow, -1, 0);
+		if (!renderer)
+			Error("Cannot create SDL renderer: %s", SDL_GetError());
+	}
+#ifndef __SWITCH__
+	else if (!gr_check_fullscreen())
+		SDL_SetWindowSize(g_pRebirthSDLMainWindow, w, h);
+#endif
+	if (SDL_RenderSetLogicalSize(renderer, w, h) < 0)
+		Error("Cannot set renderer logical size: %s", SDL_GetError());
+	if (frame)
+		SDL_DestroyTexture(frame);
+	frame = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, h);
+	if (!frame)
+		Error("Cannot create frame texture: %s", SDL_GetError());
+	canvas = SDL_CreateRGBSurface(0, w, h, 8, 0, 0, 0, 0);
+#endif
 	if (canvas == NULL)
 	{
 		Error("Could not create canvas surface\n");
@@ -124,6 +196,7 @@ int gr_set_mode(screen_mode mode)
 	grd_curscreen->set_screen_width_height(w, h);
 	grd_curscreen->sc_aspect = fixdiv(grd_curscreen->get_screen_width() * CGameCfg.AspectX, grd_curscreen->get_screen_height() * CGameCfg.AspectY);
 	gr_init_canvas(grd_curscreen->sc_canvas, reinterpret_cast<unsigned char *>(canvas->pixels), bm_mode::linear, w, h);
+	grd_curscreen->sc_canvas.cv_bitmap.bm_rowsize = canvas->pitch;
 	window_update_canvases();
 	gr_set_default_canvas();
 
@@ -141,16 +214,26 @@ namespace dcx {
 
 int gr_check_fullscreen(void)
 {
+#if SDL_MAJOR_VERSION == 1
 	return !!(sdl_video_flags & SDL_FULLSCREEN);
+#else
+	return !!(SDL_GetWindowFlags(g_pRebirthSDLMainWindow) & SDL_WINDOW_FULLSCREEN);
+#endif
 }
 
 void gr_toggle_fullscreen()
 {
+#if SDL_MAJOR_VERSION == 1
 	sdl_video_flags ^= SDL_FULLSCREEN;
 	const int WindowMode = !(sdl_video_flags & SDL_FULLSCREEN);
 	CGameCfg.WindowMode = WindowMode;
 	gr_remap_color_fonts();
 	SDL_WM_ToggleFullScreen(screen);
+#elif !defined(__SWITCH__)
+	const auto was_fullscreen = gr_check_fullscreen();
+	if (!SDL_SetWindowFullscreen(g_pRebirthSDLMainWindow, was_fullscreen ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP))
+		CGameCfg.WindowMode = was_fullscreen;
+#endif
 }
 
 }
@@ -170,6 +253,7 @@ int gr_init()
 
 	grd_curscreen = std::make_unique<grs_screen>();
 
+#if SDL_MAJOR_VERSION == 1
 	if (!CGameCfg.WindowMode && !CGameArg.SysWindow)
 		sdl_video_flags|=SDL_FULLSCREEN;
 
@@ -181,6 +265,7 @@ int gr_init()
 
 	if (CGameArg.DbgSdlASyncBlit)
 		sdl_video_flags|=SDL_ASYNCBLIT;
+#endif
 
 	// Set the mode.
 	grd_curscreen->sc_canvas.cv_fade_level = GR_FADE_OFF;
@@ -200,6 +285,15 @@ void gr_close()
 	{
 		gr_installed = 0;
 		grd_curscreen.reset();
+		canvas = nullptr;
+#if SDL_MAJOR_VERSION == 2
+		if (frame)
+			SDL_DestroyTexture(std::exchange(frame, nullptr));
+		if (renderer)
+			SDL_DestroyRenderer(std::exchange(renderer, nullptr));
+		if (g_pRebirthSDLMainWindow)
+			SDL_DestroyWindow(std::exchange(g_pRebirthSDLMainWindow, nullptr));
+#endif
 		SDL_ShowCursor(1);
 	}
 }
@@ -210,6 +304,19 @@ namespace dcx {
 
 // Palette functions follow.
 static int last_r=0, last_g=0, last_b=0;
+
+static void set_canvas_palette(std::array<SDL_Color, 256> &colors)
+{
+#if SDL_MAJOR_VERSION == 1
+	SDL_SetColors(canvas, colors.data(), 0, colors.size());
+#else
+	std::ranges::transform(colors, frame_palette.begin(), [](SDL_Color &c) {
+		c.a = 255;
+		return 0xff000000u | (uint32_t{c.r} << 16) | (uint32_t{c.g} << 8) | c.b;
+	});
+	SDL_SetPaletteColors(canvas->format->palette, colors.data(), 0, colors.size());
+#endif
+}
 
 void gr_palette_step_up( int r, int g, int b )
 {
@@ -238,15 +345,15 @@ void gr_palette_step_up( int r, int g, int b )
 		const auto ib = static_cast<int>(p[i].b) + b + gr_palette_gamma;
 		colors[i].b = std::clamp(ib, 0, 63) * 4;
 	}
-	SDL_SetColors(canvas, colors.data(), 0, colors.size());
+	set_canvas_palette(colors);
 }
 
-void gr_palette_load( palette_array_t &pal )
+void gr_palette_load(const palette_array_t &pal)
 {
 	SDL_Palette *palette;
 	std::array<uint8_t, 64> gamma;
 
-	if (pal != gr_current_pal)
+	if (canvas && pal != gr_current_pal)
 		SDL_FillRect(canvas, NULL, SDL_MapRGB(canvas->format, 0, 0, 0));
 
 	copy_bound_palette(gr_current_pal, pal);
@@ -273,7 +380,8 @@ void gr_palette_load( palette_array_t &pal )
 		i++;
 	}
 
-	SDL_SetColors(canvas, colors.data(), 0, colors.size());
+	set_canvas_palette(colors);
+	last_r = last_g = last_b = 0;
 	reset_computed_colors();
 	gr_remap_color_fonts();
 }
