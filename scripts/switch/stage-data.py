@@ -39,7 +39,7 @@ def main():
         parser.error(str(exc))
 
     for game, files in jobs:
-        dest = args.sd_root / "switch" / "dxx-rebirth" / game
+        dest = args.sd_root / "switch" / "dxx-rebirth-data" / game
         dest.mkdir(parents=True, exist_ok=True)
         for name, source in files:
             with tempfile.NamedTemporaryFile(dir=dest, delete=False) as tmp:
