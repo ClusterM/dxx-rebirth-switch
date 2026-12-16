@@ -221,10 +221,22 @@ static_assert(switch_accelerometer_ay < JOY_MAX_AXES);
 HidSixAxisSensorHandle accelerometer_handle{};
 bool accelerometer_started{};
 bool accelerometer_has_sample{};
+bool accelerometer_sample_weak{};
 Uint64 accelerometer_retry_at{};
 switch_accelerometer_config accelerometer_config{};
 std::array<std::optional<int>, 2> accelerometer_last_axes{};
 constexpr float radians_to_degrees{180.f / std::numbers::pi_v<float>};
+
+enum class motion_gap { none, no_controller, no_handle, no_sample };
+motion_gap accelerometer_gap{motion_gap::none};
+
+static void switch_report_motion_gap(const motion_gap gap, const char *const text)
+{
+	if (accelerometer_gap == gap)
+		return;
+	accelerometer_gap = gap;
+	con_printf(CON_NORMAL, "Switch motion: %s", text);
+}
 
 static void switch_stop_accelerometer()
 {
@@ -232,8 +244,22 @@ static void switch_stop_accelerometer()
 		hidStopSixAxisSensor(accelerometer_handle);
 	accelerometer_started = false;
 	accelerometer_has_sample = false;
+	accelerometer_sample_weak = false;
 	accelerometer_handle = {};
 	accelerometer_retry_at = 0;
+	accelerometer_gap = motion_gap::none;
+}
+
+static void switch_report_sample_strength(const HidVector &sample)
+{
+	const bool weak = std::hypot(sample.x, sample.y, sample.z) < .1f;
+	if (weak == accelerometer_sample_weak)
+		return;
+	accelerometer_sample_weak = weak;
+	if (weak)
+		con_printf(CON_NORMAL, "Switch motion: sample has no gravity (%+.3f, %+.3f, %+.3f)", sample.x, sample.y, sample.z);
+	else
+		con_printf(CON_NORMAL, "Switch motion: gravity restored (%+.3f, %+.3f, %+.3f)", sample.x, sample.y, sample.z);
 }
 
 static std::optional<HidVector> switch_read_acceleration()
@@ -245,7 +271,11 @@ static std::optional<HidVector> switch_read_acceleration()
 		accelerometer_handle = handle;
 	}
 	if (!handle.type_value)
+	{
+		switch_report_motion_gap(num_controllers ? motion_gap::no_handle : motion_gap::no_controller,
+			num_controllers ? "unavailable, sensor handle lookup failed" : "unavailable, no controller is active");
 		return {};
+	}
 	if (!accelerometer_started)
 	{
 		const auto now = SDL_GetTicks64();
@@ -254,9 +284,9 @@ static std::optional<HidVector> switch_read_acceleration()
 		const auto rc = hidStartSixAxisSensor(handle);
 		if (R_FAILED(rc))
 		{
-			if (!accelerometer_retry_at)
-				con_printf(CON_NORMAL, "Switch motion: start failed for handle %#x (%#x)", handle.type_value, rc);
+			con_printf(CON_NORMAL, "Switch motion: start failed for handle %#x (%#x)", handle.type_value, rc);
 			accelerometer_retry_at = now + 1000;
+			accelerometer_gap = motion_gap::none;
 			return {};
 		}
 		accelerometer_started = true;
@@ -266,10 +296,16 @@ static std::optional<HidVector> switch_read_acceleration()
 	// The controller manager already validated this Npad. Some reports expose
 	// acceleration before the six-axis stream sets its own connection flag.
 	if (!hidGetSixAxisSensorStates(handle, &state, 1))
+	{
+		switch_report_motion_gap(motion_gap::no_sample, "unavailable, sensor returned no sample");
 		return {};
+	}
+	if (accelerometer_gap != motion_gap::none)
+		switch_report_motion_gap(motion_gap::none, "samples resumed");
 	if (!std::exchange(accelerometer_has_sample, true))
 		con_printf(CON_NORMAL, "Switch motion: first sample (%+.3f, %+.3f, %+.3f), attributes %#x",
 			state.acceleration.x, state.acceleration.y, state.acceleration.z, state.attributes);
+	switch_report_sample_strength(state.acceleration);
 	return state.acceleration;
 }
 
