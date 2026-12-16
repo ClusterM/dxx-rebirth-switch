@@ -85,18 +85,23 @@ window_event_result event_poll()
 	event_poll_state state;
 	event_notify_begin_loop();
 
+#ifdef __SWITCH__
+	SDL_PumpEvents();
+	if (g_pRebirthSDLMainWindow)
+		switch_update_display_window(*g_pRebirthSDLMainWindow);
+#endif
 	for (;;)
 	{
 	// If the front window changes, exit this loop, otherwise unintended behavior can occur
 	// like pressing 'Return' really fast at 'Difficulty Level' causing multiple games to be started
 		if (state.front_window != window_get_front())
 			break;
-		std::array<SDL_Event, 128> events;
-
-		SDL_PumpEvents();
 #ifdef __SWITCH__
-		if (g_pRebirthSDLMainWindow)
-			switch_update_display_window(*g_pRebirthSDLMainWindow);
+		// Leave pending events in SDL when input changes the active window or opens an applet.
+		std::array<SDL_Event, 1> events;
+#else
+		std::array<SDL_Event, 128> events;
+		SDL_PumpEvents();
 #endif
 #if SDL_MAJOR_VERSION == 1
 		const auto peep = SDL_PeepEvents(events.data(), events.size(), SDL_GETEVENT, SDL_ALLEVENTS);
@@ -178,9 +183,13 @@ void event_poll_state::process_event_batch(const std::ranges::subrange<const SDL
 				break;
 #endif
 			case SDL_CONTROLLERDEVICEADDED:
+				if (CGameArg.CtlNoJoystick)
+					continue;
 				result = gc_device_added(&event.cdevice);
 				break;
 			case SDL_CONTROLLERDEVICEREMOVED:
+				if (CGameArg.CtlNoJoystick)
+					continue;
 				result = gc_device_removed(&event.cdevice);
 				break;
 #endif

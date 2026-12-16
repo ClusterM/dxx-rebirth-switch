@@ -721,6 +721,12 @@ window_event_result scores_menu::event_handler(const d_event &event)
 
 #if DXX_MAX_BUTTONS_PER_JOYSTICK
 		case event_type::joystick_button_down:
+#ifdef __SWITCH__
+			if (citem < 0 && switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_X) && switch_controller_take_reset())
+				return event_keycommand_send(KEY_CTRLED + KEY_R);
+			if (!switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_A) && !switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_B))
+				return window_event_result::handled;
+#endif
 			return window_event_result::close;
 #endif
 
@@ -752,7 +758,11 @@ window_event_result scores_menu::event_handler(const d_event &event)
 			gr_string(canvas, game_font, x_header + fspacx(197), fspacy_column_labels, TXT_TIME);
 
 			if (citem < 0)
-				gr_string(canvas, game_font, 0x8000, fspacy(125) + fspacy_column_labels, TXT_PRESS_CTRL_R);
+				gr_string(canvas, game_font, 0x8000, fspacy(125) + fspacy_column_labels,
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+					num_controllers ? "Hold - + X to reset" :
+#endif
+					TXT_PRESS_CTRL_R);
 
 			for (const auto &&[idx, stat] : enumerate(scores))
 			{

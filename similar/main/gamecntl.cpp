@@ -1675,7 +1675,11 @@ struct levelwarp_menu_items
 {
 	std::array<char, 8> text{};
 	std::array<newmenu_item, 1> menu_items{{
-		newmenu_item::nm_item_input(text),
+		newmenu_item::nm_item_input(text
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+			, "09"
+#endif
+		),
 	}};
 };
 
@@ -2188,6 +2192,31 @@ window_event_result ReadControls(const d_level_shared_robot_info_state &LevelSha
 
 	Player_fired_laser_this_frame=object_none;
 
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+	if (event.type == event_type::joystick_button_down)
+	{
+		const auto button = event_joystick_get_button(event);
+#if DXX_BUILD_DESCENT == 2
+		if (MarkerState.DefiningMarkerMessage())
+		{
+			switch (button)
+			{
+				case SDL_CONTROLLER_BUTTON_START:
+					switch_edit_marker_message();
+					break;
+				case SDL_CONTROLLER_BUTTON_A:
+					return MarkerInputMessage(KEY_ENTER, Controls);
+				case SDL_CONTROLLER_BUTTON_B:
+					return MarkerInputMessage(KEY_ESC, Controls);
+			}
+			return window_event_result::handled;
+		}
+#endif
+		if (Endlevel_sequence != endlevel_sequence::off && (button == SDL_CONTROLLER_BUTTON_A || button == SDL_CONTROLLER_BUTTON_B))
+			return HandleEndlevelKey(KEY_ESC);
+	}
+#endif
+
 	if (Player_dead_state == player_dead_state::exploded)
 	{
 		if (exploding_flag==0)  {
@@ -2208,15 +2237,16 @@ window_event_result ReadControls(const d_level_shared_robot_info_state &LevelSha
 		update_vcr_state();
 
 #if DXX_MAX_BUTTONS_PER_JOYSTICK && SDL_MAJOR_VERSION == 2
-	// Translate Back (-> ESC, opens game menu) and L3 (-> Shift+F4, guidebot in D2)
-	// during gameplay, but only if the button is not already bound to a kconfig
-	// action.  This preserves user customization: if the user binds Back to a
-	// different control, it will not also open the menu.
+	// Offer system shortcuts on unassigned buttons. The Switch controller
+	// backend handles Minus as Escape before gameplay sees the event.
 	if (event.type == event_type::joystick_button_down)
 	{
 		const auto button = event_joystick_get_button(event);
-		if (button == SDL_CONTROLLER_BUTTON_BACK ||
-			button == SDL_CONTROLLER_BUTTON_LEFTSTICK)
+		if (button == SDL_CONTROLLER_BUTTON_LEFTSTICK
+#ifndef __SWITCH__
+			|| button == SDL_CONTROLLER_BUTTON_BACK
+#endif
+			)
 		{
 			const auto &joy_settings = PlayerCfg.KeySettings.Joystick;
 			if (std::find(joy_settings.begin(), joy_settings.end(), button) == joy_settings.end())

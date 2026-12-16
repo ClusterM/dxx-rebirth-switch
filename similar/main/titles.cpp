@@ -185,6 +185,10 @@ window_event_result title_screen::event_handler(const d_event &event)
 
 #if DXX_MAX_BUTTONS_PER_JOYSTICK
 		case event_type::joystick_button_down:
+#ifdef __SWITCH__
+			if (!switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_A) && !switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_B))
+				return window_event_result::handled;
+#endif
 				return window_event_result::close;
 #endif
 
@@ -1780,7 +1784,11 @@ window_event_result briefing::event_handler(const d_event &event)
 			const auto btn = event_joystick_get_button(event);
 			int key = 0;
 #if SDL_MAJOR_VERSION == 2
-			if (btn == SDL_CONTROLLER_BUTTON_A || btn == SDL_CONTROLLER_BUTTON_START)
+			if (btn == SDL_CONTROLLER_BUTTON_A
+#ifndef __SWITCH__
+				|| btn == SDL_CONTROLLER_BUTTON_START
+#endif
+				)
 				key = KEY_ENTER;
 			else if (btn == SDL_CONTROLLER_BUTTON_B || btn == SDL_CONTROLLER_BUTTON_BACK)
 				key = KEY_ESC;
