@@ -788,6 +788,17 @@ static void show_one_extra_view(grs_canvas &canvas, const gauge_inset_window_vie
 uint8_t BigWindowSwitch;
 #endif
 
+#if defined(__SWITCH__) && DXX_USE_OGL
+const vms_matrix *switch_head_tracking_view_rotation()
+{
+	if (switch_vr_active() && Viewer == ConsoleObject && !Rear_view &&
+		Endlevel_sequence == endlevel_sequence::off && Player_dead_state == player_dead_state::no &&
+		Newdemo_state != ND_STATE_PLAYBACK)
+		return switch_head_tracking_pose();
+	return nullptr;
+}
+#endif
+
 namespace {
 
 void render_game_view(const d_robot_info_array &Robot_info, grs_canvas &canvas, window_rendered_data &window,
@@ -893,10 +904,7 @@ void draw_game_frame(const d_robot_info_array &Robot_info, const control_info &C
 #endif
 		window_rendered_data window;
 #if defined(__SWITCH__) && DXX_USE_OGL
-		if (switch_vr_active() && Viewer == ConsoleObject && !Rear_view &&
-			Endlevel_sequence == endlevel_sequence::off && Player_dead_state == player_dead_state::no &&
-			Newdemo_state != ND_STATE_PLAYBACK)
-			head_rotation = switch_head_tracking_pose();
+		head_rotation = switch_head_tracking_view_rotation();
 #endif
 		render_game_view(Robot_info, canvas, window, !Rear_view && PlayerCfg.HudMode != HudType::Hidden, head_rotation);
 	}
