@@ -46,4 +46,15 @@ switch_gyro_calibration_progress switch_head_tracking_poll_calibration();
 void switch_head_tracking_end_calibration();
 
 }
+
+#ifdef DXX_BUILD_DESCENT
+namespace dsx {
+
+/* The head rotation that the player camera uses this frame, or nullptr
+ * when the camera follows the ship.  Sound panning uses it too.
+ */
+const vms_matrix *switch_head_tracking_view_rotation();
+
+}
+#endif
 #endif
