@@ -437,7 +437,10 @@ static void scale_line(const uint8_t *in, uint8_t *out, const uint_fast32_t ilen
 	}
 }
 
-static void gr_bitmap_scale_to(const grs_bitmap &src, grs_bitmap &dst)
+
+}
+
+void gr_bitmap_scale_to(const grs_bitmap &src, grs_bitmap &dst)
 {
 	auto s = src.get_bitmap_data();
 	auto d = dst.get_bitmap_data();
@@ -461,14 +464,15 @@ inside:
 	}
 }
 
-}
-
 void show_fullscr(grs_canvas &canvas, grs_bitmap &bm, bool fill)
 {
 	auto &scr = canvas.cv_bitmap;
 #if DXX_USE_OGL
-	if (bm.get_type() == bm_mode::linear && scr.get_type() == bm_mode::ogl &&
-		bm.bm_w <= grd_curscreen->get_screen_width() && bm.bm_h <= grd_curscreen->get_screen_height()) // only scale with OGL if bitmap is not bigger than screen size
+	/* A bitmap bigger than the screen is also drawn with OpenGL: its
+	 * texture is loaded from a copy scaled down to the screen size.  See
+	 * `ogl_loadbmtexture_f`.
+	 */
+	if (bm.get_type() == bm_mode::linear && scr.get_type() == bm_mode::ogl)
 	{
 		ogl_ubitmapm_cs(canvas, 0, 0, opengl_bitmap_use_dst_canvas, opengl_bitmap_use_dst_canvas, bm, ogl_colors::white, fill);//use opengl to scale, faster and saves ram. -MPM
 		return;

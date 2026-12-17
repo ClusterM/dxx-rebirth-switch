@@ -1454,10 +1454,20 @@ void ogl_close_pixel_buffers(void)
 	texbuf.reset();
 }
 
+// The largest texture that fits in `texbuf`.
+static unsigned ogl_max_texture_width()
+{
+	return max(static_cast<unsigned>(grd_curscreen->get_screen_width()), 1024u);
+}
+
+static unsigned ogl_max_texture_height()
+{
+	return max(static_cast<unsigned>(grd_curscreen->get_screen_height()), 256u);
+}
+
 static void ogl_filltexbuf(const palette_array_t &pal, const uint8_t *const data, GLubyte *texp, const unsigned truewidth, const unsigned width, const unsigned height, const int dxo, const int dyo, const unsigned twidth, const unsigned theight, const int type, const int bm_flags, const int data_format)
 {
-	if ((width > max(static_cast<unsigned>(grd_curscreen->get_screen_width()), 1024u)) ||
-		(height > max(static_cast<unsigned>(grd_curscreen->get_screen_height()), 256u)))
+	if (width > ogl_max_texture_width() || height > ogl_max_texture_height())
 		Error("Texture is too big: %ix%i", width, height);
 
 	for (unsigned y=0;y<theight;y++)
@@ -1898,18 +1908,40 @@ void ogl_loadbmtexture_f(grs_bitmap &rbm, const opengl_texture_filter texfilt, b
 		return;
 	auto buf=bm->get_bitmap_data();
 	const unsigned bm_w = bm->bm_w;
+	/* A bitmap bigger than `texbuf`, such as a high resolution menu
+	 * background on a smaller screen, is loaded from a copy scaled down to
+	 * fit.  `ogl_ubitmapm_cs` maps the texture onto the whole bitmap.
+	 */
+	grs_bitmap_ptr scaled;
+	if (const unsigned max_w = ogl_max_texture_width(), max_h = ogl_max_texture_height();
+		(bm_w > max_w || bm->bm_h > max_h) && !bm->get_flag_mask(BM_FLAG_RLE))
+	{
+		const unsigned bm_h = bm->bm_h;
+		// Keep the aspect ratio.
+		const auto fit_width = uint_fast64_t{bm_w} * max_h >= uint_fast64_t{bm_h} * max_w;
+		const unsigned w = fit_width ? max_w : std::max(1u, static_cast<unsigned>(uint_fast64_t{bm_w} * max_h / bm_h));
+		const unsigned h = fit_width ? std::max(1u, static_cast<unsigned>(uint_fast64_t{bm_h} * max_w / bm_w)) : max_h;
+		scaled = gr_create_bitmap(w, h);
+		gr_bitmap_scale_to(*bm, *scaled);
+		buf = scaled->get_bitmap_data();
+	}
+	const unsigned tex_w = scaled ? scaled->bm_w : bm_w;
+	const unsigned tex_h = scaled ? scaled->bm_h : bm->bm_h;
 	if (bm->gltexture == NULL){
-		ogl_init_texture(*(bm->gltexture = ogl_get_free_texture()), bm_w, bm->bm_h, ((bm->get_flag_mask(BM_FLAG_TRANSPARENT | BM_FLAG_SUPER_TRANSPARENT)) ? OGL_FLAG_ALPHA : 0));
+		ogl_init_texture(*(bm->gltexture = ogl_get_free_texture()), tex_w, tex_h, ((bm->get_flag_mask(BM_FLAG_TRANSPARENT | BM_FLAG_SUPER_TRANSPARENT)) ? OGL_FLAG_ALPHA : 0));
 	}
 	else {
 		if (bm->gltexture->handle>0)
 			return;
-		if (bm->gltexture->w==0){
-			bm->gltexture->lw = bm_w;
-			bm->gltexture->w = bm_w;
-			bm->gltexture->h=bm->bm_h;
+		/* The screen size may have changed since the texture was last
+		 * loaded, so the size of a scaled copy may have changed too.
+		 */
+		if (bm->gltexture->w==0 || scaled || bm->gltexture->w != bm_w){
+			bm->gltexture->w = tex_w;
+			bm->gltexture->h = tex_h;
 		}
 	}
+	bm->gltexture->lw = bm->gltexture->w;
 
 	std::array<uint8_t, 300*1024> decodebuf;
 	if (bm->get_flag_mask(BM_FLAG_RLE))
@@ -2005,26 +2037,36 @@ void ogl_ubitmapm_cs(grs_canvas &canvas, const int entry_x, const int entry_y, c
 		/* `gltexture` will only be `nullptr` if a game data file is missing. */
 		return;
 	ogl_texwrap(gltexture, GL_CLAMP_TO_EDGE);
-	
+
+	/* The texture may be a scaled down copy of the bitmap that owns it (see
+	 * `ogl_loadbmtexture_f`), so measure the texture in pixels of that
+	 * bitmap.
+	 */
+	const grs_bitmap *texture_owner{&bm};
+	while (const auto parent = texture_owner->bm_parent)
+		texture_owner = parent;
+	const bool scaled_texture{texture_owner->bm_w != gltexture->w || texture_owner->bm_h != gltexture->h};
+	const float tw = scaled_texture ? gltexture->tw * (static_cast<float>(texture_owner->bm_w) / gltexture->w) : gltexture->tw;
+	const float th = scaled_texture ? gltexture->th * (static_cast<float>(texture_owner->bm_h) / gltexture->h) : gltexture->th;
 	if (bm.bm_x==0){
 		u1=0;
-		if (bm.bm_w==bm.gltexture->w)
+		if (bm.bm_w==texture_owner->bm_w)
 			u2=bm.gltexture->u;
 		else
-			u2=(bm.bm_w+bm.bm_x)/static_cast<float>(bm.gltexture->tw);
+			u2=(bm.bm_w+bm.bm_x)/tw;
 	}else {
-		u1=bm.bm_x/static_cast<float>(bm.gltexture->tw);
-		u2=(bm.bm_w+bm.bm_x)/static_cast<float>(bm.gltexture->tw);
+		u1=bm.bm_x/tw;
+		u2=(bm.bm_w+bm.bm_x)/tw;
 	}
 	if (bm.bm_y==0){
 		v1=0;
-		if (bm.bm_h==bm.gltexture->h)
+		if (bm.bm_h==texture_owner->bm_h)
 			v2=bm.gltexture->v;
 		else
-			v2=(bm.bm_h+bm.bm_y)/static_cast<float>(bm.gltexture->th);
+			v2=(bm.bm_h+bm.bm_y)/th;
 	}else{
-		v1=bm.bm_y/static_cast<float>(bm.gltexture->th);
-		v2=(bm.bm_h+bm.bm_y)/static_cast<float>(bm.gltexture->th);
+		v1=bm.bm_y/th;
+		v2=(bm.bm_h+bm.bm_y)/th;
 	}
 
 	const std::array<GLfloat, 8> vertices{{
