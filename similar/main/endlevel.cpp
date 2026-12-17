@@ -461,6 +461,75 @@ polygon_model_index exit_modelnum, destroyed_exit_modelnum;
 
 namespace {
 
+#ifdef __SWITCH__
+// An explosion that chases the player through the exit tunnel.
+// A rumble stops at the first controller poll after its duration, so callers
+// that poll rarely can shorten the durations to keep the same feel.
+static void rumble_tunnel_explosion(const uint16_t shorten_ms = 0)
+{
+	// Boom, boom, boom, boom, boom, boom, boom, boom...
+	static uint8_t rumble_count = 0;
+	const uint16_t low_ms = 200 - shorten_ms, high_ms = 250 - shorten_ms;
+	if (rumble_count++ % 2) {
+		rumble_left_low(150.0f, 1.0f, low_ms);
+		rumble_left_high(200.0f, 1.0f, high_ms);
+	} else {
+		rumble_right_low(150.0f, 1.0f, low_ms);
+		rumble_right_high(200.0f, 1.0f, high_ms);
+	}
+}
+
+// The last big boom: the mine explodes behind the player.
+static void rumble_mine_explosion()
+{
+	rumble_left_low(150.0f, 1.0f, 2000, 0.05f);
+	rumble_right_low(155.0f, 1.0f, 2000, 0.05f);
+	rumble_left_high(200.0f, 1.0f, 2000, 0.05f);
+	rumble_right_high(190.0f, 1.0f, 2000, 0.05f);
+}
+
+// The exit movies show the same escape as the exit sequence, so they rumble
+// the same way: tunnel explosions at the same intervals, then the big boom.
+// In every exit movie of D1 and D2 the mine explodes at this frame.
+constexpr unsigned exit_movie_mine_explosion_frame = 139;
+// The exit movies run at 15 frames per second, and the controller is polled
+// once per movie frame.
+constexpr fix exit_movie_frame_time = F1_0 / 15;
+// Half a movie frame.  A rumble then stops at the poll nearest to its full
+// duration instead of up to a whole movie frame later, as in the game, where
+// the poll comes every 1/60 s.  Without this, the explosions on both sides
+// overlap much more than in the game.
+constexpr uint16_t exit_movie_rumble_shorten_ms = 1000 / 15 / 2;
+static fix exit_movie_explosion_wait;
+
+static void exit_movie_rumble(const unsigned frame)
+{
+	if (frame < exit_movie_mine_explosion_frame)
+	{
+		// Same timer as the explosions chasing the player in
+		// do_endlevel_frame
+		if ((exit_movie_explosion_wait -= exit_movie_frame_time) < 0)
+		{
+			rumble_tunnel_explosion(exit_movie_rumble_shorten_ms);
+			exit_movie_explosion_wait = 0x2000 + d_rand() / 4;
+		}
+	}
+	else if (frame == exit_movie_mine_explosion_frame)
+		rumble_mine_explosion();
+}
+
+static movie_play_status play_exit_movie(const char *const movie_name, const play_movie_warn_missing must_have)
+{
+	exit_movie_explosion_wait = 0;
+	return PlayMovie({}, movie_name, must_have, exit_movie_rumble);
+}
+#else
+static movie_play_status play_exit_movie(const char *const movie_name, const play_movie_warn_missing must_have)
+{
+	return PlayMovie({}, movie_name, must_have);
+}
+#endif
+
 struct flythrough_data
 {
 	object		*obj;
@@ -519,7 +588,7 @@ static movie_play_status start_endlevel_movie()
 
 	save_pal = gr_palette;
 
-	const auto r{PlayMovie({}, movie_name, play_movie_warn_missing::verbose)};
+	const auto r{play_exit_movie(movie_name, play_movie_warn_missing::verbose)};
 	if (Newdemo_state == ND_STATE_PLAYBACK) {
 		set_screen_mode(SCREEN_GAME);
 		gr_palette = save_pal;
@@ -558,7 +627,7 @@ static movie_play_status start_endlevel_movie()
 
 	save_pal = gr_palette;
 
-	const auto r{PlayMovie({}, movie_name, +(Game_mode & GM_MULTI) ? play_movie_warn_missing::verbose : play_movie_warn_missing::urgent)};
+	const auto r{play_exit_movie(movie_name, +(Game_mode & GM_MULTI) ? play_movie_warn_missing::verbose : play_movie_warn_missing::urgent)};
 	if (Newdemo_state == ND_STATE_PLAYBACK) {
 		set_screen_mode(SCREEN_GAME);
 		gr_palette = save_pal;
@@ -883,11 +952,7 @@ window_event_result do_endlevel_frame(const d_level_shared_robot_info_state &Lev
 				digi_link_sound_to_pos(sound_effect::SOUND_BIG_ENDLEVEL_EXPLOSION, exit_segp, sidenum_t::WLEFT, mine_side_exit_point, 0, i2f(3)/4);
 
 #ifdef __SWITCH__
-				// The last big boom
-				rumble_left_low(150.0f, 1.0f, 2000, 0.05f);
-				rumble_right_low(155.0f, 1.0f, 2000, 0.05f);
-				rumble_left_high(200.0f, 1.0f, 2000, 0.05f);
-				rumble_right_high(190.0f, 1.0f, 2000, 0.05f);
+				rumble_mine_explosion();
 #endif
 			}
 		}
@@ -909,15 +974,7 @@ window_event_result do_endlevel_frame(const d_level_shared_robot_info_state &Lev
 					sound_count=0;
 				}
 #ifdef __SWITCH__
-				// Boom, boom, boom, boom, boom, boom, boom, boom...
-				static uint8_t rumble_count = 0;
-				if (rumble_count++ % 2) {
-					rumble_left_low(150.0f, 1.0f, 200);
-					rumble_left_high(200.0f, 1.0f, 250);
-				} else {
-					rumble_right_low(150.0f, 1.0f, 200);
-					rumble_right_high(200.0f, 1.0f, 250);
-				}
+				rumble_tunnel_explosion();
 #endif
 			}
 

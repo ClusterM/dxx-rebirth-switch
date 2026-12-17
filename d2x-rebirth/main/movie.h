@@ -60,6 +60,13 @@ enum class movie_resolution : bool
 #endif
 
 movie_play_status PlayMovie(std::span<const char> subtitles, const char *filename, play_movie_warn_missing);
+#ifdef __SWITCH__
+/* Called after each frame of the movie is shown, with the index of that
+ * frame, counted from 0.
+ */
+using movie_frame_callback = void (*)(unsigned frame);
+movie_play_status PlayMovie(std::span<const char> subtitles, const char *filename, play_movie_warn_missing, movie_frame_callback);
+#endif
 const MVESTREAM *InitRobotMovie(const char *filename, MVESTREAM_ptr_t &pMovie);
 int RotateRobot(MVESTREAM *pMovie);
 void DeInitRobotMovie(MVESTREAM_ptr_t &pMovie);
