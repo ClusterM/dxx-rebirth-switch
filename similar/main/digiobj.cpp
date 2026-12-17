@@ -46,6 +46,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "compiler-range_for.h"
 #include "d_bit_enum.h"
 #include "d_levelstate.h"
+#include "switch-head-tracking.h"
 #include <iterator>
 #include <utility>
 
@@ -196,6 +197,18 @@ static sound_effect digi_unxlat_sound(const sound_effect soundno)
 	if (i != e)
 		return static_cast<sound_effect>(std::distance(b, i));
 	throw std::invalid_argument("sound not loaded");
+}
+
+/* The orientation of the listener's ears.  With VR head tracking, the
+ * player camera turns with the head, so sounds are panned the same way.
+ */
+static vms_matrix listener_orientation(const object_base &viewer)
+{
+#if defined(__SWITCH__) && DXX_USE_OGL
+	if (const auto head_rotation{switch_head_tracking_view_rotation()})
+		return vm_matrix_x_matrix(viewer.orient, *head_rotation);
+#endif
+	return viewer.orient;
 }
 
 static std::pair<int, sound_pan> digi_get_sound_loc(const vms_matrix &listener, const vms_vector &listener_pos, const vcsegptridx_t listener_seg, const vms_vector &sound_pos, const vcsegptridx_t sound_seg, fix max_volume, vm_distance max_distance)
@@ -421,7 +434,7 @@ static void digi_link_sound_common(const object_base &viewer, sound_object &so, 
 	}
 	else
 	{
-		digi_update_sound_loc(viewer.orient, viewer.pos, segnum.absolute_sibling(viewer.segnum), pos, segnum, so);
+		digi_update_sound_loc(listener_orientation(viewer), viewer.pos, segnum.absolute_sibling(viewer.segnum), pos, segnum, so);
 		digi_start_sound_object(so);
 		// If it's a one-shot sound effect, and it can't start right away, then
 		// just cancel it and be done with it.
@@ -455,7 +468,7 @@ void digi_link_sound_to_object3(const sound_effect org_soundnum, const vcobjptri
 	if ( Newdemo_state == ND_STATE_RECORDING )		{
 		if ( !forever ) { // forever flag is not recorded, use original limited sound objects hack for demo recording
 			auto segnum = vcsegptridx(objnum->segnum);
-			const auto &&[volume, pan] = digi_get_sound_loc(viewer.orient, viewer.pos, segnum.absolute_sibling(viewer.segnum),
+			const auto &&[volume, pan] = digi_get_sound_loc(listener_orientation(viewer), viewer.pos, segnum.absolute_sibling(viewer.segnum),
 			       objnum->pos, segnum, max_volume,
 			       max_distance);
 			newdemo_record_sound_3d_once( org_soundnum, pan, volume );
@@ -506,7 +519,7 @@ static void digi_link_sound_to_pos2(const sound_effect org_soundnum, const vcseg
 	if (!forever)
 	{
 		// Hack to keep sounds from building up...
-		const auto &&[volume, pan] = digi_get_sound_loc(viewer.orient, viewer.pos, segnum.absolute_sibling(viewer.segnum), pos, segnum, max_volume, max_distance);
+		const auto &&[volume, pan] = digi_get_sound_loc(listener_orientation(viewer), viewer.pos, segnum.absolute_sibling(viewer.segnum), pos, segnum, max_volume, max_distance);
 		digi_play_sample_3d(org_soundnum, pan, volume);
 		return;
 	}
@@ -604,6 +617,7 @@ void digi_sync_sounds()
 	auto &Objects = LevelUniqueObjectState.Objects;
 	auto &vcobjptr = Objects.vcptr;
 	const auto viewer{Viewer};
+	const auto listener{listener_orientation(*viewer)};
 	range_for (auto &s, SoundObjects)
 	{
 		if (+(s.flags & sound_object_flag::used))
@@ -626,7 +640,7 @@ void digi_sync_sounds()
 
 			if (+(s.flags & sound_object_flag::link_to_position))
 			{
-				digi_update_sound_loc(viewer->orient, viewer->pos, vcsegptridx(viewer->segnum), s.link_type.pos.position, vcsegptridx(s.link_type.pos.segnum), s);
+				digi_update_sound_loc(listener, viewer->pos, vcsegptridx(viewer->segnum), s.link_type.pos.position, vcsegptridx(s.link_type.pos.segnum), s);
 			}
 			else if (+(s.flags & sound_object_flag::link_to_object))
 			{
@@ -652,7 +666,7 @@ void digi_sync_sounds()
 					s.flags = {};	// Mark as dead, so some other sound can use this sound
 					continue;		// Go on to next sound...
 				} else {
-					digi_update_sound_loc(viewer->orient, viewer->pos, vcsegptridx(viewer->segnum), objp.pos, vcsegptridx(objp.segnum), s);
+					digi_update_sound_loc(listener, viewer->pos, vcsegptridx(viewer->segnum), objp.pos, vcsegptridx(objp.segnum), s);
 				}
 			}
 
