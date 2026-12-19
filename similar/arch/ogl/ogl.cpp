@@ -809,7 +809,12 @@ void ogl_draw_vertex_reticle(grs_canvas &canvas, int cross, int primary, int sec
 void g3_draw_sphere(grs_canvas &canvas, const g3_draw_sphere_point &pnt, fix rad, const uint8_t c)
 {
 	int i;
-	const float scale = (static_cast<float>(canvas.cv_bitmap.bm_w) / canvas.cv_bitmap.bm_h);
+	const float scale =
+#ifdef __SWITCH__
+		// A VR eye view already keeps circles round.
+		switch_vr_world_view() ? 1.f :
+#endif
+		(static_cast<float>(canvas.cv_bitmap.bm_w) / canvas.cv_bitmap.bm_h);
 	std::array<GLfloat, 20 * 4> color_array;
 	const auto color_r{CPAL2Tr(c)};
 	const auto color_g{CPAL2Tg(c)};
