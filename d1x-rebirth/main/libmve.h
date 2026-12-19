@@ -29,6 +29,14 @@ struct MVESTREAM;
 
 MVE_StepStatus MVE_rmStepMovie(MVESTREAM &mve);
 void MVE_rmHoldMovie();
+#ifdef __SWITCH__
+/* Stepping waits until the next frame is due. To keep drawing at the
+ * display rate, step only when this is true and draw the last frame again
+ * in between.
+ */
+bool MVE_rmFrameDue();
+void MVE_rmShowFrameAgain(const MVESTREAM &mve);
+#endif
 void MVE_rmEndMovie(std::unique_ptr<MVESTREAM> mve);
 
 void MovieShowFrame(const uint8_t *buf, int dstx, int dsty, int bufw, int bufh, int sw, int sh);

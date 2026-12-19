@@ -40,6 +40,7 @@
 #include "gamefont.h"
 #include "menu.h"
 #include "libmve.h"
+#include "switch-vr.h"
 #include "text.h"
 #include "screens.h"
 #include "timer.h"
@@ -335,7 +336,12 @@ window_event_result movie::event_handler(const d_event &event)
 
 		case event_type::window_draw:
 			{
-			if (!paused)
+			if (!paused
+#if defined(__SWITCH__) && DXX_USE_OGL
+				// VR keeps drawing at the display rate for head tracking.
+				&& (!switch_vr_active() || MVE_rmFrameDue())
+#endif
+				)
 			{
 				result = MVE_rmStepMovie(*pMovie);
 				if (result == MVE_StepStatus::EndOfFile)
@@ -350,6 +356,10 @@ window_event_result movie::event_handler(const d_event &event)
 					movie_frame_hook(frame_num - 1);
 #endif
 			}
+#if defined(__SWITCH__) && DXX_USE_OGL
+			else
+				MVE_rmShowFrameAgain(*pMovie);
+#endif
 			}
 
 			gr_palette_load(gr_palette);

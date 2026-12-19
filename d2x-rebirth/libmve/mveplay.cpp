@@ -760,4 +760,22 @@ void MVE_rmHoldMovie()
 	timer_started = 0;
 }
 
+#ifdef __SWITCH__
+bool MVE_rmFrameDue()
+{
+	if (!timer_started)
+		return true;
+	struct timeval tv;
+	gettimeofday(&tv, NULL);
+	return tv.tv_sec > timer_expire.tv_sec ||
+		(tv.tv_sec == timer_expire.tv_sec && tv.tv_usec >= timer_expire.tv_usec);
+}
+
+void MVE_rmShowFrameAgain(const MVESTREAM &mve)
+{
+	if (mve.vBackBuf1 && mve.width && mve.height)
+		MovieShowFrame(mve.vBackBuf1, mve.destX, mve.destY, mve.width, mve.height, mve.screenWidth, mve.screenHeight);
+}
+#endif
+
 }

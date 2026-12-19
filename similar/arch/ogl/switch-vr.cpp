@@ -11,6 +11,7 @@
 #include "palette.h"
 #include "playsave.h"
 #include "switch-controller.h"
+#include "switch-head-tracking.h"
 #include "switch-display.h"
 #include "vecmat.h"
 #include <algorithm>
@@ -152,6 +153,12 @@ struct vr_framebuffer
 	// Set when the frame draws the world, which then hides the stars.
 	bool world_drawn{};
 	std::array<std::vector<mesh_vertex>, 2> mesh;
+	// The lens mesh's points by ring and sector, which point each mesh
+	// vertex uses, and texture coordinates turned for the newest head pose.
+	std::vector<std::array<GLfloat, 2>> mesh_grid;
+	std::vector<uint16_t> mesh_grid_index;
+	std::vector<std::array<GLfloat, 2>> warped_grid;
+	std::array<std::vector<std::array<GLfloat, 2>>, 2> warped_uvs;
 	std::array<rectangle, 2> tiles;
 	rectangle logical{}, physical{};
 	switch_vr_view view{switch_vr_view::interface};
@@ -534,6 +541,14 @@ void build_mesh(const unsigned eye)
 			{{255, 255, 255, static_cast<GLubyte>(ring == rings ? 0 : 255)}},
 		};
 	};
+	const auto grid_index = [](const unsigned ring, const unsigned sector) {
+		return static_cast<uint16_t>(ring * (sectors + 1) + sector);
+	};
+	vr.mesh_grid.resize((rings + 1) * (sectors + 1));
+	for (unsigned ring = 0; ring <= rings; ++ring)
+		for (unsigned sector = 0; sector <= sectors; ++sector)
+			vr.mesh_grid[grid_index(ring, sector)] = make_vertex(ring, sector).position;
+	vr.mesh_grid_index.clear();
 	for (unsigned ring = 0; ring < rings; ++ring)
 		for (unsigned sector = 0; sector < sectors; ++sector)
 		{
@@ -543,25 +558,85 @@ void build_mesh(const unsigned eye)
 			const auto d = make_vertex(ring, sector + 1);
 			const std::array<mesh_vertex, 6> quad{{a, b, c, a, c, d}};
 			mesh.insert(mesh.end(), quad.begin(), quad.end());
+			const std::array<uint16_t, 6> indices{{
+				grid_index(ring, sector), grid_index(ring + 1, sector), grid_index(ring + 1, sector + 1),
+				grid_index(ring, sector), grid_index(ring + 1, sector + 1), grid_index(ring, sector + 1),
+			}};
+			vr.mesh_grid_index.insert(vr.mesh_grid_index.end(), indices.begin(), indices.end());
 		}
+}
+
+// Where a point of an eye view, in normalized device coordinates, lies in the eye texture.
+std::array<GLfloat, 2> eye_texture_uv(const unsigned eye, const float x, const float y)
+{
+	const auto texture_width = vr.offscreen ? vr.eye_size : std::bit_ceil(static_cast<unsigned>(SM_W(vr.mode)));
+	const auto texture_height = vr.offscreen ? vr.eye_size : std::bit_ceil(static_cast<unsigned>(SM_H(vr.mode)));
+	const auto &tile = vr.eyes[eye].region;
+	const float u = std::clamp((1 + x) * .5f * tile.width, .5f, tile.width - .5f);
+	const float v = std::clamp((1 + y) * .5f * tile.height, .5f, tile.height - .5f);
+	return {{(tile.x + u) / texture_width, (tile.y + v) / texture_height}};
 }
 
 void update_mesh_uvs()
 {
-	const auto texture_width = vr.offscreen ? vr.eye_size : std::bit_ceil(static_cast<unsigned>(SM_W(vr.mode)));
-	const auto texture_height = vr.offscreen ? vr.eye_size : std::bit_ceil(static_cast<unsigned>(SM_H(vr.mode)));
 	for (unsigned eye = 0; eye < vr.mesh.size(); ++eye)
-	{
-		const auto &tile = vr.eyes[eye].region;
 		for (auto &vertex : vr.mesh[eye])
 		{
 			const auto [x, y] = vertex.position;
 			const float scale = vr.lenses.distortion.sample_scale(x * x + y * y) / vr.lenses.eye_fov_radius;
-			const float u = std::clamp((1 + x * scale) * .5f * tile.width, .5f, tile.width - .5f);
-			const float v = std::clamp((1 + y * scale) * .5f * tile.height, .5f, tile.height - .5f);
-			vertex.uv = {{(tile.x + u) / texture_width, (tile.y + v) / texture_height}};
+			vertex.uv = eye_texture_uv(eye, x * scale, y * scale);
 		}
+}
+
+/* Turn each eye image by how far the head has turned since the frame was
+ * drawn, using a sensor sample taken just before the lens pass. A turn about
+ * the eye is exact at every depth, so this hides the time the frame took to
+ * draw, and the movie or menu frame rate. Returns false to use the mesh's
+ * own texture coordinates.
+ */
+bool warp_mesh_uvs()
+{
+	if (!vr.interface_rotation || vr.rings || vr.neutral_interface)
+		return false;
+	const auto latest = switch_head_tracking_latest_pose();
+	if (!latest)
+		return false;
+	// Directions of the new view in the view the frame was drawn with:
+	// old = H H'^T new, where the rows of H take ship space to view space.
+	const auto &drawn = *vr.interface_rotation;
+	const std::array<const vms_vector *, 3> h{{&drawn.rvec, &drawn.uvec, &drawn.fvec}};
+	const std::array<const vms_vector *, 3> h_new{{&latest->rvec, &latest->uvec, &latest->fvec}};
+	std::array<std::array<float, 3>, 3> m;
+	float change{};
+	for (unsigned i = 0; i < 3; ++i)
+		for (unsigned j = 0; j < 3; ++j)
+		{
+			const auto &a = *h[i], &b = *h_new[j];
+			m[i][j] = f2fl(a.x) * f2fl(b.x) + f2fl(a.y) * f2fl(b.y) + f2fl(a.z) * f2fl(b.z);
+			change = std::max(change, std::abs(m[i][j] - (i == j)));
+		}
+	if (change < 1e-4f)
+		return false;
+	const auto [fx, fy] = world_focal();
+	for (unsigned eye = 0; eye < vr.mesh.size(); ++eye)
+	{
+		vr.warped_grid.resize(vr.mesh_grid.size());
+		for (std::size_t i = 0; i < vr.mesh_grid.size(); ++i)
+		{
+			const auto [x, y] = vr.mesh_grid[i];
+			const float scale = vr.lenses.distortion.sample_scale(x * x + y * y) / vr.lenses.eye_fov_radius;
+			const float dx = x * scale / fx, dy = y * scale / fy;
+			const float ox = m[0][0] * dx + m[0][1] * dy + m[0][2];
+			const float oy = m[1][0] * dx + m[1][1] * dy + m[1][2];
+			const float oz = std::max(m[2][0] * dx + m[2][1] * dy + m[2][2], .01f);
+			vr.warped_grid[i] = eye_texture_uv(eye, fx * ox / oz, fy * oy / oz);
+		}
+		auto &uvs = vr.warped_uvs[eye];
+		uvs.resize(vr.mesh_grid_index.size());
+		for (std::size_t i = 0; i < uvs.size(); ++i)
+			uvs[i] = vr.warped_grid[vr.mesh_grid_index[i]];
 	}
+	return true;
 }
 
 void reset_viewport()
@@ -1499,6 +1574,7 @@ void switch_vr_present()
 	glEnableClientState(GL_VERTEX_ARRAY);
 	glEnableClientState(GL_TEXTURE_COORD_ARRAY);
 	glEnableClientState(GL_COLOR_ARRAY);
+	const bool warped = warp_mesh_uvs();
 	for (unsigned eye = 0; eye < vr.mesh.size(); ++eye)
 	{
 		clip_eye_half(eye);
@@ -1508,7 +1584,10 @@ void switch_vr_present()
 		glTranslatef(lens_x(eye), lens_y(), 0.f);
 		glScalef(.5f * vr.lenses.radius_scale * height / width, .5f * vr.lenses.radius_scale, 1.f);
 		glVertexPointer(2, GL_FLOAT, sizeof(mesh_vertex), mesh.front().position.data());
-		glTexCoordPointer(2, GL_FLOAT, sizeof(mesh_vertex), mesh.front().uv.data());
+		if (warped)
+			glTexCoordPointer(2, GL_FLOAT, 0, vr.warped_uvs[eye].front().data());
+		else
+			glTexCoordPointer(2, GL_FLOAT, sizeof(mesh_vertex), mesh.front().uv.data());
 		glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(mesh_vertex), mesh.front().color.data());
 		glDrawArrays(GL_TRIANGLES, 0, mesh.size());
 		glPopMatrix();

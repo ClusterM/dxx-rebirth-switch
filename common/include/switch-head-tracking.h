@@ -42,6 +42,10 @@ const vms_matrix *switch_head_tracking_pose();
  * briefings and movies hang where the player last centered the view.
  */
 const vms_matrix *switch_head_tracking_interface_pose();
+/* Poll the sensor again and return the newest pose, for turning a finished
+ * frame just before it is shown. nullptr while tracking is off.
+ */
+const vms_matrix *switch_head_tracking_latest_pose();
 // Hold - and press + outside the game window to center the view.
 bool switch_head_tracking_recenter_from_menu();
 switch_head_tracking_recenter_result switch_head_tracking_recenter();
