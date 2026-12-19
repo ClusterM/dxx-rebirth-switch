@@ -801,16 +801,22 @@ void render_game_view(const d_robot_info_array &Robot_info, grs_canvas &canvas, 
 #if defined(__SWITCH__) && DXX_USE_OGL
 	if (switch_vr_active())
 	{
+		/* The world fills each eye whatever the cockpit mode. The
+		 * interface panel puts the centre of the 3D window, where the
+		 * reticle is, on the view axis.
+		 */
+		switch_vr_set_interface_center(canvas);
+		auto &world = grd_curscreen->sc_canvas;
 		window_rendered_data left_window;
 		const auto eye_offset = switch_vr_eye_offset();
 		for (const auto eye : {switch_vr_view::left, switch_vr_view::right})
 		{
 			const scoped_switch_vr_view view{eye};
 			const bool left = eye == switch_vr_view::left;
-			render_frame(canvas, left ? -eye_offset : eye_offset,
+			render_frame(world, left ? -eye_offset : eye_offset,
 				left ? left_window : window, head_rotation);
 			if (draw_names && Endlevel_sequence == endlevel_sequence::off)
-				show_HUD_names(Robot_info, canvas,
+				show_HUD_names(Robot_info, world,
 					Newdemo_state == ND_STATE_PLAYBACK ? Newdemo_game_mode : Game_mode);
 		}
 		return;
@@ -829,7 +835,10 @@ void render_game_view(const d_robot_info_array &Robot_info, grs_canvas &canvas, 
 	render_frame(canvas, 0, window);
 }
 
-void draw_game_frame(const d_robot_info_array &Robot_info, const control_info &Controls)
+}
+
+//render a frame for the game
+void game_render_frame_mono(const d_robot_info_array &Robot_info, const control_info &Controls)
 {
 	int no_draw_hud{0};
 	const vms_matrix *head_rotation{};
@@ -884,11 +893,7 @@ void draw_game_frame(const d_robot_info_array &Robot_info, const control_info &C
 #endif
 	{
 #if DXX_BUILD_DESCENT == 2
-		if (BigWindowSwitch
-#if defined(__SWITCH__) && DXX_USE_OGL
-			&& !switch_vr_active()
-#endif
-		)
+		if (BigWindowSwitch)
 		{
 			force_cockpit_redraw=1;
 			PlayerCfg.CockpitMode[1] = (Rear_view ? cockpit_mode_t::rear_view : cockpit_mode_t::full_cockpit);
@@ -955,38 +960,10 @@ void draw_game_frame(const d_robot_info_array &Robot_info, const control_info &C
 
 }
 
-// Render a frame for the game.
-void game_render_frame_mono(const d_robot_info_array &Robot_info, const control_info &Controls)
-{
-#if defined(__SWITCH__) && DXX_USE_OGL
-	if (switch_vr_active())
-	{
-		const auto previous_cockpit = std::exchange(PlayerCfg.CockpitMode[1], cockpit_mode_t::full_screen);
-		const auto previous_x = FNTScaleX;
-		const auto previous_y = FNTScaleY;
-		// The full HUD is drawn inside the central part of each lens.
-		FNTScaleX.reset(previous_x * 1.4f);
-		FNTScaleY.reset(previous_y * 1.4f);
-		draw_game_frame(Robot_info, Controls);
-		FNTScaleX = previous_x;
-		FNTScaleY = previous_y;
-		PlayerCfg.CockpitMode[1] = previous_cockpit;
-		return;
-	}
-#endif
-	draw_game_frame(Robot_info, Controls);
-}
-
-}
-
 void toggle_cockpit()
 {
 	if (Rear_view || Player_dead_state != player_dead_state::no)
 		return;
-#if defined(__SWITCH__) && DXX_USE_OGL
-	if (switch_vr_active())
-		return;
-#endif
 #if DXX_USE_STEREOSCOPIC_RENDER
 	if (VR_stereo != StereoFormat::None)
 		return;

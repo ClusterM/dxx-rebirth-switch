@@ -280,12 +280,7 @@ void init_cockpit()
 	gr_set_default_canvas();
 	auto &canvas = *grd_curcanv;
 
-	auto cockpit_mode = PlayerCfg.CockpitMode[1];
-#if defined(__SWITCH__) && DXX_USE_OGL
-	if (switch_vr_active())
-		cockpit_mode = cockpit_mode_t::full_screen;
-#endif
-	switch (cockpit_mode) {
+	switch( PlayerCfg.CockpitMode[1] ) {
 		case cockpit_mode_t::full_cockpit:
 			game_init_render_sub_buffers(canvas, 0, 0, SWIDTH, (SHEIGHT*2)/3);
 			break;

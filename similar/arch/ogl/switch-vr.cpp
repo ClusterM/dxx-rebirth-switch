@@ -126,6 +126,8 @@ struct interface_placement
 {
 	float size{1}, inverse_distance{};
 	vms_matrix rotation{vmd_identity_matrix};
+	// The panel point on the view axis, as fractions with Y down.
+	float center_x{.5f}, center_y{.5f};
 };
 
 struct vr_framebuffer
@@ -138,6 +140,7 @@ struct vr_framebuffer
 	bound_framebuffer bound{bound_framebuffer::window};
 	// Set by the game for each frame that should keep the panel in front of the ship.
 	std::optional<vms_matrix> interface_rotation;
+	float interface_center_x{.5f}, interface_center_y{.5f};
 	/* The world camera's focal length over world scale, so that the panel
 	 * turns with the world. It is kept between frames for the automap and
 	 * menus, which draw no world. Before the first flight frame, assume the
@@ -292,6 +295,8 @@ interface_placement current_interface_placement()
 		placement.inverse_distance = 1.f / switch_vr_interface_distances[cfg.interface_distance_step];
 	if (vr.interface_rotation)
 		placement.rotation = *vr.interface_rotation;
+	placement.center_x = vr.interface_center_x;
+	placement.center_y = vr.interface_center_y;
 	return placement;
 }
 
@@ -316,8 +321,8 @@ std::array<GLfloat, 16> interface_clip_matrix(const unsigned eye, const rectangl
 	// Panel fractions from vertex coordinates, with Y up.
 	const float u_scale = logical.width / screen_w, u_offset = logical.x / screen_w;
 	const float v_scale = logical.height / screen_h, v_offset = (screen_h - logical.y - logical.height) / screen_h;
-	const float tx_u = 2 * u_scale * tw, tx_1 = (2 * u_offset - 1) * tw;
-	const float ty_v = 2 * v_scale * th, ty_1 = (2 * v_offset - 1) * th;
+	const float tx_u = 2 * u_scale * tw, tx_1 = 2 * (u_offset - placement.center_x) * tw;
+	const float ty_v = 2 * v_scale * th, ty_1 = 2 * (v_offset - (1 - placement.center_y)) * th;
 	// The left eye sits at -offset, so the panel moves right in its view.
 	const float disparity = (eye ? -1.f : 1.f) * f2fl(switch_vr_eye_offset()) * placement.inverse_distance;
 	const auto &[right, up, forward] = placement.rotation;
@@ -1140,10 +1145,18 @@ void switch_vr_set_interface_rotation(const vms_matrix *const head_rotation)
 		vr.interface_rotation.reset();
 }
 
+void switch_vr_set_interface_center(const grs_canvas &view)
+{
+	const auto &bm = view.cv_bitmap;
+	vr.interface_center_x = (bm.bm_x + bm.bm_w / 2.f) / SM_W(vr.mode);
+	vr.interface_center_y = (bm.bm_y + bm.bm_h / 2.f) / SM_H(vr.mode);
+}
+
 void switch_vr_begin_frame()
 {
 	// The game sets these again when it draws the next frame.
 	vr.interface_rotation.reset();
+	vr.interface_center_x = vr.interface_center_y = .5f;
 	vr.neutral_interface = false;
 	if (!grd_curscreen || vr.view != switch_vr_view::interface)
 		return;
