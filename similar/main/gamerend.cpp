@@ -787,7 +787,13 @@ const vms_matrix *switch_head_tracking_view_rotation()
 {
 	if (switch_vr_active() && Viewer == ConsoleObject && !Rear_view &&
 		Endlevel_sequence == endlevel_sequence::off && Player_dead_state == player_dead_state::no &&
-		Newdemo_state != ND_STATE_PLAYBACK)
+		Newdemo_state != ND_STATE_PLAYBACK
+#if DXX_BUILD_DESCENT == 2
+		// The guided missile view fills the screen and cannot look around.
+		&& !(PlayerCfg.GuidedInBigWindow &&
+			LevelUniqueObjectState.Guided_missile.get_player_active_guided_missile(LevelUniqueObjectState.Objects.vmptr, Player_num) != nullptr)
+#endif
+		)
 		return switch_head_tracking_pose();
 	return nullptr;
 }
