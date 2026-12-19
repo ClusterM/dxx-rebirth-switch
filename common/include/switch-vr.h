@@ -156,6 +156,10 @@ void switch_vr_begin_frame();
  * a rotation the panel stays put while the head turns.
  */
 void switch_vr_set_interface_rotation(const vms_matrix *head_rotation);
+/* The game's 3D window, whose centre the panel puts on the view axis so the
+ * reticle points where the ship flies. Reset each frame to the screen centre.
+ */
+void switch_vr_set_interface_center(const grs_canvas &view);
 void switch_vr_close();
 void switch_vr_present();
 void switch_vr_set_viewport(int x, int y, int width, int height);
