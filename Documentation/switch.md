@@ -2,238 +2,356 @@
 
 ## Features
 
-- **Hardware-accelerated graphics.** OpenGL ES 1.1 rendering with colored dynamic lighting, texture filtering, transparency effects, and optional 4× multisampling.
-- **Automatic display resolution.** The game follows the system-selected resolution when docking or undocking during play. Docked resolution follows the Switch's TV output setting.
-- **Built-in MIDI music.** Both games play their MIDI soundtracks through TiMidity using the included FreePats instrument bank. Optional Descent 1 music packs can replace that soundtrack under Built-in/Addon Music.
-- **Custom soundtracks.** Jukebox plays music from a folder or an M3U playlist.
-- **SD card music browser.** Browse from `sdmc:/` to select music files, folders, and playlists anywhere on the SD card.
-- **Native on-screen keyboard.** Press **+** on an active menu field to open the Nintendo Switch keyboard.
-- **Controller and USB input.** Play with handheld controls, paired Joy-Con controllers, a Pro Controller, or a USB keyboard and mouse. Controller buttons and axes can be remapped per pilot.
-- **Controller-friendly menus.** Save and load, change settings, record and play back demos, and control Jukebox from the controller. Descent II also exposes Guide-Bot commands, cockpit windows, and marker placement in the in-game menu.
-- **Tilt controls.** Bind left/right and forward/back tilt to flight controls using the accelerometer in the console or controller.
-- **HD Rumble.** The controller vibrates when you take damage, when your ship explodes, during the escape-tunnel explosions at the end of a level, and while a homing missile has a lock on you.
-- **VR Kit stereoscopic 3D.** Play both games through Nintendo Labo VR Kit lenses in handheld mode.
-- **Weapon wheels.** Hold a wheel button and use the two sticks to select primary and secondary weapons. In handheld mode, you can also select weapons by touch.
-- **Cross-platform multiplayer.** Host or join UDP games with other Switch consoles and compatible DXX-Rebirth builds on other platforms.
-- **Add-on missions.** Load custom missions from the SD card alongside the original campaigns.
+- **Graphics.** The game renders with OpenGL ES 1.1. It supports colored dynamic lighting, texture filtering, transparency effects, and 4× multisampling.
+- **Display resolution.** The game uses the resolution that the system selects, and it follows docking and undocking during play.
+- **MIDI music.** Both games play their MIDI soundtracks through TiMidity with the included FreePats instrument bank. A music pack can replace the soundtrack.
+- **Jukebox.** Jukebox plays your own tracks from a folder or an M3U playlist anywhere on the SD card.
+- **Switch on-screen keyboard.** Press **+** on a text field to type with the Switch on-screen keyboard.
+- **Controllers.** You can play in handheld mode, with a pair of Joy-Con, with a Pro Controller, or with a USB keyboard and mouse. Each pilot has its own controller layout.
+- **Tilt controls.** You can bind the tilt of the console or the controller to flight controls.
+- **HD Rumble.** By default, the controller vibrates when you take damage, when your ship explodes, and when a homing missile locks on.
+- **Nintendo Labo VR Kit.** Both games support stereoscopic 3D through the VR Kit lenses in handheld mode.
+- **Weapon wheels.** You select weapons with the two sticks or by touch.
+- **Multiplayer.** You can host or join UDP games with other Switch consoles and with DXX-Rebirth on other platforms.
+- **Add-ons.** You can install music packs, high-resolution menus, movies, and add-on missions.
 
 
 ## Install and play
 
-Download the **DXX-Rebirth-Switch** package from the [GitHub Releases page](https://github.com/ClusterM/dxx-rebirth-switch/releases/), a successful [GitHub Actions run](https://github.com/ClusterM/dxx-rebirth-switch/actions) or [build it from source](#build-from-source). Copy the package's `switch/` directory to the root of your SD card.
+You provide the game data. The [game data file list](../INSTALL.markdown) shows the supported editions and the optional Descent II movies.
 
-1. For **Descent**, put your game data in `sdmc:/switch/dxx-rebirth-data/d1/` and launch **d1x-rebirth** from Homebrew Menu.
-2. For **Descent II**, put your game data in `sdmc:/switch/dxx-rebirth-data/d2/` and launch **d2x-rebirth** from Homebrew Menu.
+1. Download the **DXX-Rebirth-Switch** package from the [GitHub Releases page](https://github.com/ClusterM/dxx-rebirth-switch/releases/). You can also take it from a successful [GitHub Actions run](https://github.com/ClusterM/dxx-rebirth-switch/actions), or [build it from source](#build-from-source).
+2. Copy the `switch/` directory from the package to the root of your SD card.
+3. Copy the Descent data to `sdmc:/switch/dxx-rebirth-data/d1/`.
+4. Copy the Descent II data to `sdmc:/switch/dxx-rebirth-data/d2/`.
+5. Hold **R** while you start any game on the console. Homebrew Menu opens in application mode, which gives the game all of its memory.
+6. Start **d1x-rebirth** for Descent or **d2x-rebirth** for Descent II.
 
-Each NRO goes directly under `sdmc:/switch/`. Use Homebrew Menu in application mode for the full memory budget. The package supplies the engines and the MIDI bank. You provide the game data. See the [game data file list](../INSTALL.markdown) for supported editions and optional Descent II movies. Optional Descent 1 music packs, PlayStation movies, and hi-res menus are described under [Music](#music) and [Optional Descent 1 add-ons](#optional-descent-1-add-ons).
-
-Put add-on mission files and their accompanying HOG archives in the `missions/` subdirectory of the corresponding game data folder. The games create a `saves/` directory in each data folder for pilots, saved games, settings, demos, and `gamelog.txt`. Keep the shared instrument bank in `sdmc:/switch/dxx-rebirth-data/timidity/` for MIDI playback.
+Each game keeps pilots, saved games, settings, and demos in the `saves/` directory of its data folder. To install music packs, graphics, or add-on missions, see [Add-ons](#add-ons).
 
 
 ## Controls
 
-The game reads one controller at a time: the handheld controls, a pair of Joy-Con controllers, or a Pro Controller. If more than one controller is connected or the active one disconnects, the system controller selection screen opens. Single-player games pause until you choose a controller. Multiplayer games keep running.
+Play with Joy-Con attached to the console, a pair of detached Joy-Con, or a Pro Controller. A single Joy-Con is not supported.
 
-### Menus and text entry
+You can also play with a USB keyboard and mouse. For USB keyboard shortcuts, open **Options → Controls** and see **Game System Keys**, **Netgame System Keys**, and **Demo System Keys**.
 
-- Menus: navigate with the D-pad or left stick. Press **A** to confirm and **B** to go back.
-- Game: **−** opens the game menu.
-- Map: **−** closes the map. In Descent II, hold **−** and press **+** to open **Markers** menu.
-- Briefings: **A** advances and **B** skips. Either button skips a title screen or movie.
-- Text fields: **+** to edit a focused text field with the system keyboard.
-- Control bindings: **X** to clear, hold **−** and press **X** to restore defaults, press **−** by itself to cancel an active binding.
-- File browser (music): **L** or **R** to jump to the first or last entry. D-pad **Left** or **Right** changes pages.
-- Pilot select: Press **X** to open the delete prompt for the selected pilot.
-- Demo select: Press **X** to open the delete prompt for the selected demo.
-- Demo playback: **Minus** or **B** to exit, **Down** to pause, **Up** to resume, **Left** or **Right** to step one frame backward or forward. Hold **L** and press **Left** or **Right** to rewind or fast-forward, or hold **R** and press **Left** or **Right** to jump to the start or end.
-- High scores: hold **−** and press **X** to open the high-score reset prompt.
-- Weapon priority lists: hold **X** and press Up or Down to move a weapon one row, or Left or Right to move it to the first or last row.
-- Everywhere: **−** acts as the **Escape** key.
+### Flight controls
 
-For USB keyboard shortcuts, see **Game System Keys**, **Netgame System Keys**, and **Demo System Keys** under **Options → Controls**.
-
-### Default flight controls
+#### Default flight controls
 
 | Control | Action |
 | --- | --- |
 | Left stick | Throttle and sideways movement |
 | Right stick | Turn and pitch |
-| **L** / **ZL** | Move up / down |
-| **ZR** / **R** | Fire primary / secondary weapon |
-| **Y** / **B** / **X** | Fire flare / drop bomb / rear view |
-| D-pad Left / Right | Cycle primary / secondary weapon |
-| **+** / **−** | Automap / game menu |
-| **L3** or **R3** | Open the weapon wheels |
+| **L** | Move up |
+| **ZL** | Move down |
+| **ZR** | Fire the primary weapon |
+| **R** | Fire the secondary weapon |
+| **Y** | Fire a flare |
+| **B** | Drop a bomb |
+| **X** | Rear view |
+| **D-pad Left** | Next primary weapon |
+| **D-pad Right** | Next secondary weapon |
+| **+** | Automap |
+| **−** | Game menu |
+| **L3** or **R3** | Weapon wheels |
 | **A** | Afterburner in Descent II |
-| D-pad Up / Down | Headlight / energy-to-shield transfer in Descent II |
+| **D-pad Up** | Headlight in Descent II |
+| **D-pad Down** | Energy-to-shield transfer in Descent II |
 
-To remap controls, go to **Options → Controls → Customize Joystick**. Press **A** to start a binding, **X** to clear one, or hold **−** and press **X** to restore defaults. Press **−** by itself to cancel an active binding. For an existing pilot, enable **Use joystick** and restore the defaults to apply the Switch layout.
+#### Tilt controls
 
-### Tilt controls
+The default layout uses two tilt axes:
 
-The default layout uses **AX** for roll and **AY** for vertical movement. **AX** reads left/right tilt with the controller level at zero. To use forward/back tilt, hold the controller in your normal playing position and turn on **Enable 2nd (AY) accelerometer** under **Options → Controls**, in **Nintendo Switch Features**. Select **Reset AY zero position** if you change how you hold it (vertical, horizontal or any other angle).
+- **AX** reads the left and right tilt and controls roll. Zero is the controller held level.
+- **AY** reads the forward and back tilt and controls vertical movement. It is off by default.
 
-Both axes reach full input at 45° of tilt in either direction. With paired Joy-Con controllers, tilt the right Joy-Con. To reassign an axis, start a binding in **Customize Joystick** and tilt in the direction you want to use.
+To turn on **AY**:
 
-### Nintendo Labo VR Kit
+1. Hold the controller in your normal playing position.
+2. Open **Options → Controls**.
+3. In **Nintendo Switch Features**, turn on **Enable 2nd (AY) accelerometer**.
 
-Open **VR Settings**, the last entry under **Options**, and turn on **VR Kit stereoscopic 3D**. The option is off by default and is saved with the pilot. In handheld mode the game shows a view for each eye and corrects the image for the lenses. Flight keeps your cockpit mode and HUD settings, and **F3** switches the cockpit as usual. The world fills each lens behind the cockpit, and the reticle stays on the lens axis. You can read the map and operate the game menus through the goggles. Use your usual flight controls. The goggles only fit the console without its Joy-Con, so if you also play in handheld mode without the goggles, turn on **Off with Joy-Con attached**: stereo then pauses whenever a Joy-Con sits on the console rails and returns once both are removed. It is off by default. The lens calibration screens stay in stereo either way.
+If you change how you hold the controller, select **Reset AY zero position**.
 
-The game switches to a regular picture in the dock and resumes stereoscopic 3D when you undock with the option still on. The system keyboard and controller selection use the console's standard display.
+Both axes reach full input at 45° of tilt in either direction. With a pair of Joy-Con, tilt the right Joy-Con. To assign tilt to another action, start a binding in **Customize Joystick** and tilt the controller in the direction that you want.
 
-The game selects the OLED or LCD lens profile based on the console's hardware type, shown in **VR Settings**. If detection is unavailable, it uses the LCD profile. **Reset to LCD lens centers** and **Reset to OLED lens centers** under **Lens alignment…** select a profile manually, and an existing manual OLED preset is retained.
+#### Remap flight controls
 
-Calibrate with one eye at a time. Both eye images stay on screen; close the other eye yourself. Under **Lens alignment…**, move **Lens spacing** and **Lens height** until the rings sit in the middle of that lens and the outer ring follows the lens rim. The rings are drawn on the screen itself, so they mark the lens centre used by the correction. The rest of the screen is black, including during a game. Spacing starts at 586 pixels on the LCD profile and 519 pixels on the OLED profile. Height is zero when the lenses sit on the screen centre. **Reset to LCD lens centers** and **Reset to OLED lens centers** restore those starting points. Each eye image is cut at the centre of the screen, with a narrow black gap, so the right lens does not cover the left lens.
+Open **Options → Controls → Customize Joystick**. In the binding list, use these buttons:
 
-Under **Lens distortion…**, keep one eye closed. **K1** straightens the inner field and **K2** the lines near the rim. Recheck the inner lines after changing **K2**. The numbers are the radial coefficients multiplied by 100. A new pilot starts at **K1** 7 and **K2** 30, the pair that was most even on the Labo lenses of an OLED console. Some curve can remain near the rim, and the lenses also separate red, green and blue. A pilot that already has saved coefficients keeps them. The correction does not rescale the centre of the image, so world scale stays a separate control. **Set correction to zero** resets both for a straight grid on the bare screen.
+| Control | Action |
+| --- | --- |
+| **A** | Start a binding |
+| **X** | Clear a binding |
+| Hold **−** and press **X** | Restore the default layout |
+| **−** during a binding | Cancel the binding |
 
-Under **Stereo depth…**, look with both eyes. Opened from the game menu during flight, the screen shows the live view with only the settings over it, and each setting changes the picture as you adjust it. This is the easiest way to tune them. Opened from the main menu, it shows test targets: the white cross is drawn at the same place for both eyes, so it should fuse without moving the lenses. Then increase **Stereo depth** and compare the green near marker with the amber far marker. About 20% to 30% is a comfortable range. **World scale** is the flight field of view seen through the lenses. The game's normal projection is made for the bare screen, and the Labo lenses magnify a circle of that picture, so 100% makes the world look too large. It starts at 50% and ranges from 1% to 150%. Lower values widen the field of view during flight. Stereo depth does not depend on the LCD or OLED panel. The HUD, messages, menus and the automap are drawn on one flat interface panel. **Interface size** scales it from 30% to 150%, and **Interface dist.** sets how far it hangs, from 2 to 200 game units or far. A game unit is the world's own scale: a standard mine cube is 20 units across. The distance only changes the stereo depth of the panel; its apparent size is set by **Interface size** alone. At 100% and far it looks as it did before these settings existed. Each slider has the same number of steps, so a value saved by an older version can lie between two steps; it stays until you move that slider. **Reset stereo defaults** restores depth 25%, world scale 50%, interface size 100% and a far interface. The calibration screens work in handheld mode even with the gameplay VR checkbox off. The on-screen keyboard prompt appears in regular display mode. Leaving a calibration screen saves the values with the pilot. Changes appear in `gamelog.txt` and in the terminal when the game is launched with `nxlink -s`.
+You cannot remap **−**. If a pilot from an older version does not use the Switch layout, turn on **Use joystick** and restore the default layout.
 
-Enable **Head tracking** in **VR Settings** to look around during stereo flight. It uses the IMU inside the Switch. The ship follows the flight controls, and the interface panel with the HUD and reticle is fixed relative to the ship. Turn back toward the nose to see the instruments again. Menus, briefings and movies also stay in place while you turn your head. When you fly with attached Joy-Con, their tilt inputs for roll and slide are suspended while stereoscopic head tracking is enabled. Sticks and buttons still control the ship.
+### Other controls
 
-The console IMU starts settling in the menus when both VR options are enabled. If you enter a level while the IMU is still settling, the accelerometer provides the initial pitch and roll. Once the console orientation has settled, the game uses its fused orientation with filtered gravity correction. To set the forward heading, look toward the horizon, hold **−**, then press **+**. This also works in menus, except on the Descent II automap, where the same buttons open the marker menu. The game centers the heading using a fresh sample after loading a level. If the view slowly turns while the Switch is still, choose **Calibrate gyro drift…**. Set the Switch or assembled VR Kit on a flat surface, start calibration and keep it still for three seconds. This menu is where the game measures the yaw correction it saves with the pilot. Put on the goggles and center the heading again before flying.
+#### Everywhere
 
-### HD Rumble
+| Control | Action |
+| --- | --- |
+| **−** | Escape key |
+| Hold **−** and press **+** | Set the forward direction for VR head tracking |
 
-HD Rumble is on by default. Turn it off with **HD Rumble** under **Options → Controls**, in **Nintendo Switch Features**. The choice is saved with the pilot.
+#### Any menu
 
-The controller vibrates in these situations:
-- **Damage.** Each hit produces a short jolt. Stronger hits feel heavier and last longer. You feel hits even while invulnerable.
-- **Ship explosion.** Your ship explodes with a powerfull rumble.
-- **Missile lock.** A homing missile lock produces a light buzz. It gets higher and stronger as the missile approaches, in step with the LOCK warning.
-- **Level exit.** In the escape tunnel, each explosion behind you rumbles.
+| Control | Action |
+| --- | --- |
+| **D-pad** or left stick | Move the selection |
+| **A** | Confirm |
+| **B** | Go back |
 
+#### Any text field
+
+| Control | Action |
+| --- | --- |
+| **+** | Open the Switch on-screen keyboard |
+
+#### Automap
+
+| Control | Action |
+| --- | --- |
+| **−** or **B** | Close the automap |
+| Hold **−** and press **A** | Open the **Markers** menu in Descent II |
+
+#### Briefings and movies
+
+| Control | Action |
+| --- | --- |
+| **A** | Show the next page |
+| **B** | Skip the briefing |
+| **A** or **B** on a title screen or movie | Skip it |
+
+#### Pilot list and demo list
+
+| Control | Action |
+| --- | --- |
+| **X** | Delete the selected item after you confirm |
+
+#### High scores
+
+| Control | Action |
+| --- | --- |
+| Hold **−** and press **X** | Reset the high scores after you confirm |
+
+#### Weapon priority list
+
+| Control | Action |
+| --- | --- |
+| Hold **X** and press **D-pad Up** or **D-pad Down** | Move the weapon one row |
+| Hold **X** and press **D-pad Left** or **D-pad Right** | Move the weapon to the first or the last row |
+
+#### Music file browser
+
+| Control | Action |
+| --- | --- |
+| **L** or **R** | Jump to the first or the last entry |
+| **D-pad Left** or **D-pad Right** | Show the previous or the next page |
+
+#### Demo playback
+
+| Control | Action |
+| --- | --- |
+| **B** or **−** | Stop playback |
+| **D-pad Down** | Pause |
+| **D-pad Up** | Resume |
+| **D-pad Left** or **D-pad Right** | Step one frame back or forward |
+| Hold **L** and press **D-pad Left** or **D-pad Right** | Rewind or fast-forward |
+| Hold **R** and press **D-pad Left** or **D-pad Right** | Jump to the start or the end |
 
 ### Weapon wheels
 
-Hold **L3** or **R3** (by default), then tilt the left stick toward a primary weapon and the right stick toward a secondary weapon. Release the held wheel buttons to confirm the highlighted choices. Center a stick before releasing to keep the current weapon on that side.
+1. Hold **L3** or **R3**, the default wheel buttons.
+2. Tilt the left stick toward a primary weapon.
+3. Tilt the right stick toward a secondary weapon.
+4. Release the buttons to select the highlighted weapons.
 
-On the handheld touchscreen, touch to open the wheels, drag to a weapon, and lift your finger to select it. Use two fingers to pick a weapon on each side independently.
+To keep the current weapon on one side, center that stick before you release the buttons.
 
-Enable **Pause game in weapon wheels** under **Options → Controls**, in **Nintendo Switch Features**, if you prefer to pause during selection in single-player games. Multiplayer games run while the wheels are open.
+In handheld mode, you can also use the touchscreen. Touch the screen to open the wheels, drag to a weapon, and lift your finger to select it. To select a weapon on each side, use two fingers.
 
-### In-game menu
+By default, the wheels do not pause the game. To pause a single-player game while the wheels are open, turn on **Pause game in weapon wheels** under **Options → Controls**, in **Nintendo Switch Features**. A multiplayer game never pauses.
 
-Press **−** in a level to open **Game Menu**.
+### Game menu
 
-Besides standard save/load/options/abort there are:
-- **Jukebox** control - play/pause/previous/next (if enabled).
-- **Start Demo Recording** or **Stop Demo Recording** to start/stop demo recording.
+On a PC, many functions use fixed keyboard keys. A controller does not have enough buttons for all of them, so the game menu gives access to these functions.
 
-Additionally, in Descent II:
-- **Guide-Bot** to pick a goal or rename it.
-- **Windows** to set the left and right cockpit views.
-- **Drop Marker** to drop a marker, don't forget to press **+** to enter a label.
+Press **−** in flight to open the game menu. Besides **Save Game...**, **Load Game...**, **Options...**, and **Abort Game**, the menu has these entries:
 
+- **Jukebox...** plays, pauses, and changes Jukebox tracks.
+- **Start Demo Recording** starts a demo. During recording, the entry changes to **Stop Demo Recording**.
 
-## Graphics and display
+Descent II adds three entries:
 
-The game resolution is fully automatic. The game uses the resolution reported by the system: 1280×720 in handheld mode or TV resolution in docked mode. You can switch between portable and docked modes seamlessly.
+- **Guide-Bot...** sends the Guide-Bot to a goal or renames it.
+- **Windows...** sets the left and the right cockpit views.
+- **Drop Marker...** drops a marker. To type its label, press **+**.
 
-You can enable anisotropic filtering, colored dynamic light, transparency effects, VSync, 4× multisampling, and HUD options just like on the other platforms.
+### HD Rumble
+
+HD Rumble is on by default. To turn it off, open **Options → Controls** and turn off **HD Rumble** in **Nintendo Switch Features**.
+
+The controller vibrates in these situations:
+
+- **Damage.** Each hit gives a short jolt. A stronger hit gives a heavier and longer jolt.
+- **Ship explosion.** The rumble is strong and fades over one second.
+- **Missile lock.** A homing missile lock gives a light buzz. The buzz gets higher and stronger as the missile approaches, in step with the LOCK warning.
+- **Level exit.** Each explosion behind you in the escape tunnel gives a jolt.
 
 
 ## Music
 
-Under **Options → Sound & Music**, choose **Built-in/Addon Music** for the HOG MIDI soundtrack or a music `.dxa` pack, or **Jukebox** for tracks from a folder or M3U playlist. Use one of those modes at a time. A music pack under Built-in/Addon Music and a Jukebox path for the same soundtrack will not work together: the game follows only the selected mode.
+Open **Options → Sound & Music** and choose the music type:
 
-### Built-in music packs
+- **Built-in/Addon Music** plays the game's MIDI soundtrack or an installed [music pack](#music-packs).
+- **Jukebox** plays your own tracks.
 
-Copy **one** music `.dxa` into `sdmc:/switch/dxx-rebirth-data/d1/` and leave **Built-in/Addon Music** selected. The pack replaces the song list from `descent.hog`, so do not install more than one music `.dxa` at once. The packs below are hosted by [PuMo](https://pumosoftware.com/) and listed in the [Inferno engine readme](https://github.com/nbayazes/Inferno/blob/engine/readme.md).
-
-| Pack | Download |
-| --- | --- |
-| SC-55 MIDI (recommended default) | [d1xr-sc55-music.dxa](https://pumosoftware.com/files/descent/dxa/d1xr-sc55-music.dxa) |
-| OPL3 MIDI | [d1xr-opl3-music.dxa](https://pumosoftware.com/files/descent/dxa/d1xr-opl3-music.dxa) |
-| Roland SC MIDI | [d1midi-rolandsc.dxa](https://pumosoftware.com/files/descent/dxa/d1midi-rolandsc.dxa) |
-| AWE64 MIDI | [d1midi-awe64.dxa](https://pumosoftware.com/files/descent/dxa/d1midi-awe64.dxa) |
-| Macintosh CD audio | [d1cda-mac.dxa](https://pumosoftware.com/files/descent/dxa/d1cda-mac.dxa) |
-
-The Macintosh CD pack is the same soundtrack as the Jukebox Mac CD rip below, already mapped to levels. Prefer the `.dxa` under Built-in/Addon Music, or rip the CD for Jukebox; do not use both at once.
+The game plays only the selected type.
 
 ### Jukebox
 
 1. Copy Ogg Vorbis (`.ogg`) or MP3 (`.mp3`) tracks to a folder on the SD card, such as `sdmc:/Music/Descent/`.
-2. Open **Path for level music (Browse...)** and select an M3U playlist or open a folder and choose `<this directory>`.
-3. Use the other **Browse...** entries to assign individual tracks for the main menu, briefings, credits, escape sequence, and ending.
+2. Select **Path for level music (Browse...)**.
+3. Select an M3U playlist, or open a folder and choose `<this directory>`.
+4. To assign a track to the main menu, the briefings, the credits, the escape sequence, or the ending, use the other **Browse...** entries.
 
-In the file browser, press **L** or **R** to jump to the first or last entry. D-pad **Left** or **Right** changes pages. In a level, open **Game Menu → Jukebox** to play or pause, or select the previous or next track.
-
-### Playing ripped CD audio through Jukebox
-
-Since the Nintendo Switch lacks a CD drive, rip the audio tracks on a computer and play them from the SD card through Jukebox. Use Ogg Vorbis or MP3 so the music browser can list the tracks. For a WAV rip, you can convert each track with FFmpeg.
-
-```sh
-ffmpeg -i 06.wav -c:a libvorbis -q:a 5 06.ogg
-```
-
-On the 14-track Descent Macintosh CD, track 01 contains the game data. If your rip starts numbering at the first audio track, its first file corresponds to CD track 02. With filenames matching the CD track numbers, use the following mapping.
-
-| File | Music setting |
-| --- | --- |
-| `02.ogg` | Main menu |
-| `03.ogg` | Briefing |
-| `04.ogg` | Escape sequence |
-| `05.ogg` | Credits |
-| `06.ogg`–`13.ogg` | Level music |
-| `14.ogg` | Game ending |
-
-For level music, save the following as `levels.m3u` next to the tracks and choose it in **Path for level music (Browse...)**.
-
-```text
-06.ogg
-07.ogg
-08.ogg
-09.ogg
-10.ogg
-11.ogg
-12.ogg
-13.ogg
-```
-
-Don't forget to select **One track per level**. If you already use [d1cda-mac.dxa](https://pumosoftware.com/files/descent/dxa/d1cda-mac.dxa) under Built-in/Addon Music, skip this Jukebox setup.
+In flight, open the game menu and select **Jukebox...** to play, pause, or change tracks.
 
 
-## Optional Descent 1 add-ons
+## Add-ons
 
-These `.dxa` archives go in `sdmc:/switch/dxx-rebirth-data/d1/` next to the retail data. They are optional and independent of the music packs above. Downloads are from the [RHH-Ports Descent addons](https://github.com/JeodC/RHH-Ports/tree/main/ports/released/descent-1-2/addons/descent/other) tree used with D1X-Rebirth.
+An add-on is a `.dxa` archive with replacement music, graphics, or movies. Copy add-ons to the data folder of the game:
 
-| Add-on | Download | Notes |
+- Descent: `sdmc:/switch/dxx-rebirth-data/d1/`
+- Descent II: `sdmc:/switch/dxx-rebirth-data/d2/`
+
+The game loads every `.dxa` file in that folder when it starts. Some add-ons come as `.7z` archives or in numbered parts. Unpack or join them on a computer, and copy only the resulting `.dxa` file. The RHH-Ports project lists more add-ons for [Descent](https://github.com/JeodC/RHH-Ports/blob/main/ports/released/descent-1-2/addons/descent/README.md) and for [Descent II](https://github.com/JeodC/RHH-Ports/blob/main/ports/released/descent-1-2/addons/descent2/README.md).
+
+### Music packs
+
+A music pack replaces the soundtrack of **Built-in/Addon Music**. Install only one pack in each data folder. The SC-55 packs are a good first choice.
+
+| Game | Pack | Download |
 | --- | --- | --- |
-| PlayStation intro and briefing movies | [d1x-psx-movies.dxa.001](https://github.com/JeodC/RHH-Ports/blob/main/ports/released/descent-1-2/addons/descent/other/d1x-psx-movies.dxa.001) and [.002](https://github.com/JeodC/RHH-Ports/blob/main/ports/released/descent-1-2/addons/descent/other/d1x-psx-movies.dxa.002) | Join the parts before use (see below). |
-| PlayStation briefing voiceovers | [d1x-psx-briefing-audio.dxa](https://github.com/JeodC/RHH-Ports/blob/main/ports/released/descent-1-2/addons/descent/other/d1x-psx-briefing-audio.dxa) | Used when a text briefing runs. Some message numbers have no clip in this pack. |
-| High-resolution menus and fonts | [d1xr-hires.dxa](https://github.com/JeodC/RHH-Ports/blob/main/ports/released/descent-1-2/addons/descent/other/d1xr-hires.dxa) | Mac-style hi-res UI assets. |
-| Widescreen menu backgrounds | [d1xr-ws-menus.dxa](https://github.com/JeodC/RHH-Ports/blob/main/ports/released/descent-1-2/addons/descent/other/d1xr-ws-menus.dxa) | High-resolution title and briefing screens. |
+| Descent | SC-55 MIDI | [d1xr-sc55-music.dxa](https://pumosoftware.com/files/descent/dxa/d1xr-sc55-music.dxa) |
+| Descent | OPL3 MIDI | [d1xr-opl3-music.dxa](https://pumosoftware.com/files/descent/dxa/d1xr-opl3-music.dxa) |
+| Descent | Roland SC MIDI | [d1midi-rolandsc.dxa](https://pumosoftware.com/files/descent/dxa/d1midi-rolandsc.dxa) |
+| Descent | AWE64 MIDI | [d1midi-awe64.dxa](https://pumosoftware.com/files/descent/dxa/d1midi-awe64.dxa) |
+| Descent | Macintosh CD audio | [d1cda-mac.dxa](https://pumosoftware.com/files/descent/dxa/d1cda-mac.dxa) |
+| Descent II | SC-55 MIDI | [d2xr-sc55-music.dxa](https://github.com/JeodC/RHH-Ports/blob/main/ports/released/descent-1-2/addons/descent2/music/d2xr-sc55-music.dxa) |
+| Descent II | OPL3 MIDI | [d2xr-opl3-music.dxa](https://github.com/JeodC/RHH-Ports/blob/main/ports/released/descent-1-2/addons/descent2/music/d2xr-opl3-music.dxa) |
+| Descent II | Roland SC MIDI | [d2midi-rolandsc.dxa](https://github.com/JeodC/RHH-Ports/blob/main/ports/released/descent-1-2/addons/descent2/music/d2midi-rolandsc.dxa) |
+| Descent II | AWE64 MIDI | [d2midi-awe64.dxa](https://github.com/JeodC/RHH-Ports/blob/main/ports/released/descent-1-2/addons/descent2/music/d2midi-awe64.dxa) |
 
-The movies archive is split for GitHub. Join the parts into a single `.dxa` that Rebirth can mount:
+[PuMo](https://pumosoftware.com/) hosts the Descent packs. The CD audio packs for Descent II come from the Macintosh release, Descent Maximum, and The Definitive Collection. They are split `.7z` archives in the [Descent II music folder](https://github.com/JeodC/RHH-Ports/tree/main/ports/released/descent-1-2/addons/descent2/music).
+
+### Graphics and movies
+
+| Game | Add-on | Download |
+| --- | --- | --- |
+| Descent | High-resolution menus, briefing images, and fonts | [d1xr-hires.dxa](https://github.com/JeodC/RHH-Ports/blob/main/ports/released/descent-1-2/addons/descent/other/d1xr-hires.dxa) |
+| Descent | Widescreen menu backgrounds | [d1xr-ws-menus.dxa](https://github.com/JeodC/RHH-Ports/blob/main/ports/released/descent-1-2/addons/descent/other/d1xr-ws-menus.dxa) |
+| Descent | PlayStation intro and briefing movies | [d1x-psx-movies.dxa.001](https://github.com/JeodC/RHH-Ports/blob/main/ports/released/descent-1-2/addons/descent/other/d1x-psx-movies.dxa.001) and [d1x-psx-movies.dxa.002](https://github.com/JeodC/RHH-Ports/blob/main/ports/released/descent-1-2/addons/descent/other/d1x-psx-movies.dxa.002) |
+| Descent | PlayStation briefing voiceovers | [d1x-psx-briefing-audio.dxa](https://github.com/JeodC/RHH-Ports/blob/main/ports/released/descent-1-2/addons/descent/other/d1x-psx-briefing-audio.dxa) |
+| Descent II | Widescreen menu backgrounds | [d2xr-ws-menus.dxa](https://github.com/JeodC/RHH-Ports/blob/main/ports/released/descent-1-2/addons/descent2/other/d2xr-ws-menus.dxa) |
+
+The PlayStation movies come in two parts. Join them into one file before you copy it:
 
 ```sh
 cat d1x-psx-movies.dxa.001 d1x-psx-movies.dxa.002 > d1x-psx-movies.dxa
 ```
 
-Copy only the combined `d1x-psx-movies.dxa` to the SD card. Rebirth mounts archives whose names end in `.dxa`; the `.001` / `.002` pieces alone are ignored.
+The movies replace the static title screens and the text briefing of level 1.
 
-When the movies are present, they play instead of the static title screens and instead of the level 1 text briefing. Without the movies, those screens come from `d1xr-ws-menus.dxa` or the retail HOG, and briefing voiceovers come from `d1x-psx-briefing-audio.dxa` when that pack is installed. You can keep the hi-res menu packs with or without the movies.
+### Add-on missions
+
+Copy add-on missions to the `missions/` directory in the data folder of the game:
+
+- Descent: `sdmc:/switch/dxx-rebirth-data/d1/missions/`
+- Descent II: `sdmc:/switch/dxx-rebirth-data/d2/missions/`
+
+A mission is a `.msn` file for Descent or a `.mn2` file for Descent II, with a `.hog` file of the same name. For example, the Descent II expansion Vertigo is `d2x.mn2` and `d2x.hog`. You can put missions in subdirectories. Each subdirectory appears as a folder in the mission list.
+
+To play a mission, select it in **New Game**. The [Descent Mission Archive](https://sectorgame.com/dxma/) has many more missions.
 
 
 ## Multiplayer
 
-Use the same game (D1X or D2X), compatible Rebirth versions, and matching mission data on each device. For an add-on mission, install the same files for all players.
+Every player needs the same game, a recent DXX-Rebirth build, and the same mission files.
 
-1. On the host, choose **Multiplayer → Host Game**, choose a mission and a mode such as **Cooperative** or **Anarchy**, then select **Start Game** to open the lobby.
-2. On each guest, choose **Multiplayer → Find LAN Games**, select the session, then choose **Join Game**. On Switch, **Y** rescans and D-pad Left or Right changes pages.
-3. In the Switch host's lobby, press **A** on a player to change their selection, then choose **Start Game** to start the level. On a PC host, press **Enter** to start.
+Do not suspend the game during a multiplayer match. The HOME menu and the Switch on-screen keyboard both suspend it.
 
-If discovery fails, choose **Join Game Manually** and enter the host's IPv4 address. On Switch, press **+** to edit the address or port, then **A** to connect. **Game Port** defaults to **42424** and can be changed by the host in **Advanced Options**. For direct connections over the internet, connect to the host's public IPv4 address and forward the chosen UDP game port on the host's router.
+1. On the host, choose **Multiplayer → Host Game**.
+2. Choose a mission and a mode, such as **Cooperative** or **Anarchy**.
+3. Select **Start Game** to open the lobby.
+4. On each guest, choose **Multiplayer → Find LAN Games**. To scan again, press **Y**. To change the page, press **D-pad Left** or **D-pad Right**.
+5. Select the session and choose **Join Game**.
+6. On a Switch host, press **A** on a player to change the selection of that player, and then choose **Start Game**. On a PC host, press **Enter**.
 
-Use a USB keyboard for in-game chat and message macros. **F8** opens chat.
+If the guest does not find the host, choose **Join Game Manually** and enter the IPv4 address of the host. On Switch, press **+** to edit the address or the port, and press **A** to connect. The default game port is 42424. The host can change it in **Advanced Options**. To connect over the internet, use the public IPv4 address of the host, and forward the UDP game port on the router of the host.
 
-**Do not suspend the game** (open the Nintendo Switch system menu, on-screen keyboard) during multiplayer.
+Chat and message macros need a USB keyboard. Press **F8** to open the chat.
+
+
+## Nintendo Labo VR Kit
+
+### Turn on stereoscopic 3D
+
+Open **Options → VR Settings** and turn on **VR Kit stereoscopic 3D**. In handheld mode, the game shows one image for each eye and corrects the images for the lenses. In the dock, the game shows the regular picture.
+
+If you also play in handheld mode without the goggles, turn on **Off with Joy-Con attached**. Stereoscopic 3D then pauses while a Joy-Con is attached to the console.
+
+### Calibrate the lenses
+
+The game selects the LCD or the OLED lens profile from the console model. **VR Settings** shows the detected model. Calibrate each lens with your other eye closed.
+
+1. Open **Lens alignment…**.
+2. Move **Lens spacing** and **Lens height** until the rings are centered in the lens. The outer ring must follow the lens rim.
+3. Open **Lens distortion…**.
+4. Adjust **K1** until the inner lines of the grid are straight.
+5. Adjust **K2** until the lines near the rim are straight.
+6. Check the inner lines again.
+
+To return to the starting position for your console model, select **Reset to LCD lens centers** or **Reset to OLED lens centers** in **Lens alignment…**. To turn off the distortion correction, select **Set correction to zero** in **Lens distortion…**.
+
+### Set the depth and the interface
+
+The interface is the HUD, the messages, the menus, and the automap. The game draws it on one flat panel in front of you.
+
+Open **Stereo depth…** and look with both eyes. To see the result in flight, open the screen from the game menu. The settings then appear over the live view and change it while you adjust them. From the main menu, the screen shows test targets instead. The white cross must look like one cross without lens movement. The green marker is near, and the amber marker is far.
+
+The screen has four settings:
+
+- **Stereo depth** sets the strength of the 3D effect. Start between 20% and 30%.
+- **World scale** sets the field of view in flight. The lenses magnify the picture, so at 100% the world looks too large. A lower value widens the view.
+- **Interface size** sets the size of the interface.
+- **Interface dist.** sets the distance to the interface in game units. A standard mine cube is 20 units across. The distance changes the depth of the interface, not its size.
+
+**Reset stereo defaults** restores all four settings.
+
+### Head tracking
+
+Turn on **Head tracking** in **VR Settings** to look around in flight. The game reads the motion sensor in the console. The HUD stays in front of the ship. Menus and briefings stay in place while you turn your head. While head tracking is on, the game ignores the tilt of attached Joy-Con.
+
+To set the forward direction, look toward the horizon. Then hold **−** and press **+**. The game also resets the forward direction when a level loads.
+
+If the view turns slowly while the console is still, calibrate the gyro drift:
+
+1. Select **Calibrate gyro drift…** in **VR Settings**.
+2. Put the console on a flat surface.
+3. Start the calibration and keep the console still for three seconds.
+4. Set the forward direction again before you fly.
 
 
 ## Build from source
 
-On Debian or Ubuntu with devkitPro installed, run these commands from the repository root.
+On Debian or Ubuntu with devkitPro installed, run these commands from the repository root:
 
 ```sh
 sudo dkp-pacman -S --needed switch-dev switch-sdl2 switch-sdl2_image switch-sdl2_mixer switch-physfs switch-mesa
@@ -242,38 +360,43 @@ bash scripts/switch/build.sh
 bash scripts/switch/stage-sd.sh
 ```
 
-The build writes both NROs to `build/switch/` and embeds the Homebrew Menu icons. Staging assembles the installable SD layout in `build/switch/sd/`.
+`build.sh` writes both NROs with their Homebrew Menu icons to `build/switch/`. `stage-sd.sh` assembles the SD card layout in `build/switch/sd/`.
 
-To prepare a local test card with PC retail data, point the script at your game installations. Either game may be omitted.
+To prepare a test card with the PC retail data, give the script the directories of your game installations. You can leave out either game.
 
 ```sh
 python3 scripts/switch/stage-data.py build/switch/test-sd \
-    --d1 /path/to/DESCENT --d2 /path/to/DESCENT2
+	--d1 /path/to/DESCENT --d2 /path/to/DESCENT2
 bash scripts/switch/stage-sd.sh build/switch/test-sd
 ```
 
 
 ## Development
 
-### Testing in Ryujinx
+### Test in Ryujinx
 
-Use a separate profile and point its virtual SD card at the test tree.
+Create a separate Ryujinx profile, and link its virtual SD card to the test card:
 
 ```sh
 profile=$(mktemp -d "$PWD/build/switch/ryujinx-test.XXXXXX")
 ln -s "$PWD/build/switch/test-sd" "$profile/sdcard"
 Ryujinx --no-gui --root-data-dir "$profile" \
-    "$PWD/build/switch/test-sd/switch/d1x-rebirth.nro"
+	"$PWD/build/switch/test-sd/switch/d1x-rebirth.nro"
 ```
 
-Substitute `d2x-rebirth.nro` to test Descent II. Map a controller to Player 1 for controller testing. Add `--enable-keyboard --enable-mouse` to test USB input. To compare handheld and docked resolutions, launch with and without `--disable-docked-mode` and check the `Switch drawable` line in the game's `saves/gamelog.txt`.
+- To test Descent II, use `d2x-rebirth.nro`.
+- To test a controller, map it to Player 1.
+- To test USB input, add `--enable-keyboard --enable-mouse`.
+- To compare the handheld and the docked resolution, start once with `--disable-docked-mode` and once without it. Then compare the `Switch drawable` line in `saves/gamelog.txt`.
 
-### Testing on hardware with NXLink
+### Test on the console with NXLink
 
-Install the data and MIDI bank on the SD card first. Press **Y** in Homebrew Menu to open NetLoader. On a PC on the same network, replace `SWITCH_IP` with the console's IP address and run the following.
+1. Install the game data and the MIDI bank on the SD card.
+2. In Homebrew Menu, press **Y** to open NetLoader.
+3. On a computer in the same network, run this command with the IP address of the console:
 
-```sh
-nxlink -a SWITCH_IP -s build/switch/d1x-rebirth.nro
-```
+	```sh
+	nxlink -a SWITCH_IP -s build/switch/d1x-rebirth.nro
+	```
 
-The `-s` option listens for game logs. If the upload succeeds and no logs arrive, check the connection from the Switch back to the PC on TCP port 28771. Logs are also written to the game's `saves/gamelog.txt`.
+With `-s`, `nxlink` shows the game log. If the upload succeeds but no log arrives, check that the console can reach the computer on TCP port 28771. The game also writes the log to `saves/gamelog.txt`.
