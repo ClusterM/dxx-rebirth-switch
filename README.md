@@ -3,6 +3,10 @@
 __________/ DXX-Rebirth /
 ```
 
+## -1. Nintendo Switch:
+
+This is a fork of DXX-Rebirth with Nintendo Switch support. For installation, controls, and other Switch-specific documentation, see [Documentation/switch.md](Documentation/switch.md).
+
 ## 0. Introduction:
 
 DXX-Rebirth is based on the late D1X and D2X source ports (which, in turn, were based on the original Descent source and LDescent). The Rebirth Team has spent a lot of time working to improve the source code by fixing old bugs and adding some improvements, while always staying true to our philosophy: Keep it Descent!
