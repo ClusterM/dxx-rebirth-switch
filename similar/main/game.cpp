@@ -1968,6 +1968,8 @@ window_event_result game_window::event_handler(const d_event &event)
 
 #if defined(__SWITCH__) && DXX_USE_OGL
 			switch_head_tracking_update(switch_flight_head_tracking_requested());
+			// The menus, the map and the HUD hang in front of the ship.
+			switch_vr_set_interface_rotation(switch_head_tracking_view_rotation());
 #endif
 			if (!Automap_active)		// efficiency hack
 			{

@@ -414,8 +414,7 @@ static void render_countdown_gauge(grs_canvas &canvas)
 	}
 }
 
-static void game_draw_hud_stuff(const d_robot_info_array &Robot_info, grs_canvas &canvas, grs_canvas &view_canvas, const control_info &Controls,
-	[[maybe_unused]] const vms_matrix *const head_rotation = nullptr)
+static void game_draw_hud_stuff(const d_robot_info_array &Robot_info, grs_canvas &canvas, grs_canvas &view_canvas, const control_info &Controls)
 {
 	auto &Objects = LevelUniqueObjectState.Objects;
 	auto &vmobjptr = Objects.vmptr;
@@ -458,12 +457,7 @@ static void game_draw_hud_stuff(const d_robot_info_array &Robot_info, grs_canvas
 		Game_mode = Newdemo_game_mode;
 
 	auto &plrobj = get_local_plrobj();
-	{
-#if defined(__SWITCH__) && DXX_USE_OGL
-		const scoped_switch_vr_ship_hud hud{head_rotation};
-#endif
-		draw_hud(Robot_info, canvas, view_canvas, plrobj, Controls, Game_mode);
-	}
+	draw_hud(Robot_info, canvas, view_canvas, plrobj, Controls, Game_mode);
 #if defined(__SWITCH__) && DXX_USE_OGL
 	if (switch_vr_active() && switch_head_tracking_horizon_hint())
 		show_boxed_message(canvas, "Look toward the horizon to center");
@@ -934,11 +928,11 @@ void draw_game_frame(const d_robot_info_array &Robot_info, const control_info &C
 			 */
 			grs_subcanvas hud_canvas;
 			gr_init_sub_canvas(hud_canvas, Screen_3d_window, 0, 0, Screen_3d_window.cv_bitmap.bm_w, layout.bar_top);
-			game_draw_hud_stuff(Robot_info, hud_canvas, Screen_3d_window, Controls, head_rotation);
+			game_draw_hud_stuff(Robot_info, hud_canvas, Screen_3d_window, Controls);
 		}
 		else
 		{
-			game_draw_hud_stuff(Robot_info, Screen_3d_window, Screen_3d_window, Controls, head_rotation);
+			game_draw_hud_stuff(Robot_info, Screen_3d_window, Screen_3d_window, Controls);
 		}
 	}
 
