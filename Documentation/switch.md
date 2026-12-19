@@ -77,7 +77,7 @@ Both axes reach full input at 45° of tilt in either direction. With paired Joy-
 
 ### Nintendo Labo VR Kit
 
-Open **VR Settings**, the last entry under **Options**, and turn on **VR Kit stereoscopic 3D**. The option is off by default and is saved with the pilot. In handheld mode the game shows a view for each eye and corrects the image for the lenses. Flight uses the full-screen HUD, and you can read the map and operate the game menus through the goggles. Use your usual flight controls.
+Open **VR Settings**, the last entry under **Options**, and turn on **VR Kit stereoscopic 3D**. The option is off by default and is saved with the pilot. In handheld mode the game shows a view for each eye and corrects the image for the lenses. Flight uses the full-screen HUD, and you can read the map and operate the game menus through the goggles. Use your usual flight controls. The goggles only fit the console without its Joy-Con, so if you also play in handheld mode without the goggles, turn on **Off with Joy-Con attached**: stereo then pauses whenever a Joy-Con sits on the console rails and returns once both are removed. It is off by default. The lens calibration screens stay in stereo either way.
 
 The game switches to a regular picture in the dock and resumes stereoscopic 3D when you undock with the option still on. The system keyboard and controller selection use the console's standard display.
 

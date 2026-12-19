@@ -88,6 +88,8 @@ struct switch_vr_calibration
 	int8_t edge_distortion{switch_vr_default_edge_distortion}; // Radial k2 times 100.
 	uint8_t world_scale_percent{50};
 	bool head_tracking{};
+	// Treat an attached Joy-Con as playing without the goggles.
+	bool off_with_attached_joycon{};
 	int16_t gyro_bias_mdeg_per_second{};
 	uint8_t interface_size_percent{100};
 	uint8_t interface_distance_step{switch_vr_interface_distance_infinite};
