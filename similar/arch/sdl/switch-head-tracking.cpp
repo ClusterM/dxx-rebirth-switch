@@ -4,7 +4,6 @@
 #include "switch-head-tracking.h"
 
 #if defined(__SWITCH__) && DXX_USE_OGL
-#include "automap.h"
 #include "console.h"
 #include "joy.h"
 #include "game.h"
@@ -399,15 +398,10 @@ const vms_matrix *switch_head_tracking_interface_pose()
 
 bool switch_head_tracking_recenter_from_menu()
 {
-	// The game window centers with its own message, and the Descent II
-	// automap opens its marker menu with the same buttons.
+	// The game window centers with its own message.
 	const auto front = window_get_front();
 	if (!sensor.started || calibration_start || !front || front == ::dsx::Game_wind)
 		return false;
-#if DXX_BUILD_DESCENT == 2
-	if (Automap_active)
-		return false;
-#endif
 	if (!switch_controller_take_minus_combo())
 		return false;
 	switch_head_tracking_recenter();
