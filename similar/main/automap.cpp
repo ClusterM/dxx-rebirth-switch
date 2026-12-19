@@ -67,6 +67,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "powerup.h"
 #include "switch.h"
 #include "switch-keyboard.h"
+#include "switch-vr.h"
 #include "automap.h"
 #include "timer.h"
 #include "config.h"
@@ -1009,6 +1010,10 @@ static void draw_automap(fvcobjptr &vcobjptr, automap &am, fix eye = 0)
 	auto &canvas{am.automap_view};
 
 	if (eye == 0)
+#if defined(__SWITCH__) && DXX_USE_OGL
+		// In VR the map hangs in front of the stars instead of a black box.
+		if (!switch_vr_clear_interface_canvas(canvas))
+#endif
 		gr_clear_canvas(canvas, BM_XRGB(0,0,0));
 
 	g3_start_frame(canvas);

@@ -160,6 +160,10 @@ void switch_vr_set_interface_rotation(const vms_matrix *head_rotation);
  * reticle points where the ship flies. Reset each frame to the screen centre.
  */
 void switch_vr_set_interface_center(const grs_canvas &view);
+/* Clear a canvas on the interface panel to transparent, so the starfield
+ * shows through it. Returns false when 2D does not go onto the panel.
+ */
+bool switch_vr_clear_interface_canvas(const grs_canvas &canvas);
 void switch_vr_close();
 void switch_vr_present();
 void switch_vr_set_viewport(int x, int y, int width, int height);
