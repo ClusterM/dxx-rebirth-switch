@@ -119,9 +119,12 @@ enum class switch_vr_view
 class scoped_switch_vr_view
 {
 	const switch_vr_view previous;
+	// Whether an eye view covers the whole eye, as the world does. The
+	// automap leaves gaps, where the starfield shows.
+	const bool fills_eye;
 
 public:
-	explicit scoped_switch_vr_view(switch_vr_view);
+	explicit scoped_switch_vr_view(switch_vr_view, bool fills_eye = true);
 	~scoped_switch_vr_view();
 	scoped_switch_vr_view(const scoped_switch_vr_view &) = delete;
 	scoped_switch_vr_view &operator=(const scoped_switch_vr_view &) = delete;
@@ -160,6 +163,8 @@ void switch_vr_set_interface_rotation(const vms_matrix *head_rotation);
  * reticle points where the ship flies. Reset each frame to the screen centre.
  */
 void switch_vr_set_interface_center(const grs_canvas &view);
+// The rotation set for this frame, or nullptr when the interface is head-locked.
+const vms_matrix *switch_vr_interface_rotation();
 /* Clear a canvas on the interface panel to transparent, so the starfield
  * shows through it. Returns false when 2D does not go onto the panel.
  */

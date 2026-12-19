@@ -82,7 +82,10 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "d_levelstate.h"
 #include "d_range.h"
 #include "d_zip.h"
+#include <array>
 #include <memory>
+#include <optional>
+#include <span>
 
 #define EF_USED     1   // This edge is used
 #define EF_DEFINING 2   // A structure defining edge that should always draw.
@@ -219,6 +222,14 @@ struct automap : ::dcx::automap
 
 static void init_automap_subcanvas(grs_subcanvas &view, grs_canvas &container)
 {
+#if defined(__SWITCH__) && DXX_USE_OGL
+	// In VR the map has no frame and fills each eye.
+	if (switch_vr_active())
+	{
+		gr_init_sub_canvas(view, container, 0, 0, SWIDTH, SHEIGHT);
+		return;
+	}
+#endif
 #if DXX_USE_STEREOSCOPIC_RENDER
 	if (VR_stereo != StereoFormat::None) {
 		const auto &&[x, y, w, h]{gr_build_stereo_viewport_window(VR_stereo, (SWIDTH / 23), (SHEIGHT / 6), (SWIDTH / 1.1), (SHEIGHT / 1.45))};
@@ -919,6 +930,46 @@ static void automap_apply_input(automap &am, const vms_matrix &plrorient, const 
 	}
 }
 
+#if defined(__SWITCH__) && DXX_USE_OGL
+/* In VR the map is drawn like the world, once for each eye, and the level
+ * name goes onto the interface panel. The camera turns with the head, so
+ * the map stays in place in front of the ship.
+ */
+static std::span<const int> automap_vr_eyes()
+{
+	static constexpr std::array<int, 1> mono{{0}};
+	static constexpr std::array<int, 2> stereo{{-1, 1}};
+	if (switch_vr_active())
+		return stereo;
+	return mono;
+}
+
+class automap_vr_eye_view
+{
+	std::optional<scoped_switch_vr_view> view;
+
+public:
+	explicit automap_vr_eye_view(const int eye)
+	{
+		// The map leaves gaps in each eye, where the stars show.
+		if (eye)
+			view.emplace(eye < 0 ? switch_vr_view::left : switch_vr_view::right, false);
+	}
+};
+
+static void set_automap_vr_eye_view(const automap &am, const int eye)
+{
+	/* Scale the eye offset with the camera distance, so the map looks like
+	 * a model whose centre is one standard cube away, at any zoom.
+	 */
+	constexpr fix apparent_distance{i2f(20)};
+	const auto head_rotation{switch_vr_interface_rotation()};
+	const auto orientation{head_rotation ? vm_matrix_x_matrix(am.viewMatrix, *head_rotation) : am.viewMatrix};
+	const auto offset{fixmuldiv(switch_vr_eye_offset(), am.viewDist, apparent_distance)};
+	g3_set_view_matrix(vm_vec_scale_add(am.view_position, orientation.rvec, eye * offset), orientation, am.zoom);
+}
+#endif
+
 static void draw_automap(fvcobjptr &vcobjptr, automap &am, fix eye = 0)
 {
 #if DXX_USE_STEREOSCOPIC_RENDER
@@ -943,6 +994,12 @@ static void draw_automap(fvcobjptr &vcobjptr, automap &am, fix eye = 0)
 	if ( am.leave_mode==0 && am.controls.state.automap && (timer_query()-am.entry_time)> /* LEAVE_TIME = */ 0x4000)
 		am.leave_mode = 1;
 
+#if defined(__SWITCH__) && DXX_USE_OGL
+	// Docking or a Joy-Con turns VR on and off while the map is open.
+	init_automap_subcanvas(am.automap_view, grd_curscreen->sc_canvas);
+	// In VR only the level name is left of the frame.
+	if (!switch_vr_active())
+#endif
 	{
 		auto &canvas{am.w_canv};
 		if (eye <= 0)
@@ -1016,6 +1073,12 @@ static void draw_automap(fvcobjptr &vcobjptr, automap &am, fix eye = 0)
 #endif
 		gr_clear_canvas(canvas, BM_XRGB(0,0,0));
 
+#if defined(__SWITCH__) && DXX_USE_OGL
+	// In VR each eye draws the map from its own camera.
+	for (const auto vr_eye : automap_vr_eyes())
+	{
+		const automap_vr_eye_view vr_eye_view{vr_eye};
+#endif
 	g3_start_frame(canvas);
 	render_start_frame();
 
@@ -1030,6 +1093,10 @@ static void draw_automap(fvcobjptr &vcobjptr, automap &am, fix eye = 0)
 
 	am.view_position.x += eye;	// stereo viewpoint offset
 	g3_set_view_matrix(am.view_position,am.viewMatrix,am.zoom);
+#if defined(__SWITCH__) && DXX_USE_OGL
+	if (vr_eye)
+		set_automap_vr_eye_view(am, vr_eye);
+#endif
 
 	draw_all_edges(am);
 
@@ -1101,6 +1168,9 @@ static void draw_automap(fvcobjptr &vcobjptr, automap &am, fix eye = 0)
 	}
 
 	g3_end_frame();
+#if defined(__SWITCH__) && DXX_USE_OGL
+	}
+#endif
 
 	SCREEN_SIZE_STEREO;
 	name_frame(canvas, am, dx, dy);
