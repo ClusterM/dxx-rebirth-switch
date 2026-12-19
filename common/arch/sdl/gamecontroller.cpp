@@ -21,6 +21,9 @@
 #ifdef __SWITCH__
 #include "window.h"
 #include "switch-controller.h"
+#if DXX_USE_OGL
+#include "switch-head-tracking.h"
+#endif
 #if DXX_MAX_AXES_PER_JOYSTICK
 #include <algorithm>
 #include <cmath>
@@ -570,6 +573,13 @@ window_event_result gc_button_handler(const SDL_ControllerButtonEvent *const cbe
 	}
 	if (button == SDL_CONTROLLER_BUTTON_START && !down && std::exchange(switch_consume_plus_up, false))
 		return window_event_result::handled;
+#if DXX_USE_OGL
+	if (button == SDL_CONTROLLER_BUTTON_START && down && switch_head_tracking_recenter_from_menu())
+	{
+		switch_consume_plus_up = true;
+		return window_event_result::handled;
+	}
+#endif
 	if (button == SDL_CONTROLLER_BUTTON_X)
 		switch_x_window = down ? window_get_front() : nullptr;
 #endif

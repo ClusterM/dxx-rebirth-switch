@@ -1909,8 +1909,11 @@ void show_menus_over_game(window &top, const std::vector<window *> &hidden)
 
 struct vr_stereo_menu_items
 {
-	enum { preview, hint, depth, world_scale, reset, count };
+	enum { preview, hint, depth, world_scale, interface_size, interface_distance, reset, count };
+	static constexpr std::size_t first_slider = depth, slider_count = interface_distance + 1 - depth;
 	std::array<newmenu_item, count> m;
+	std::array<ntstring<NM_MAX_TEXT_LEN>, slider_count> slider_text;
+	std::array<std::array<char, 32>, slider_count> labels;
 	// During a game the menu is drawn over the live view, which shows the
 	// effect of both settings better than the test targets.
 	const bool over_game;
@@ -1920,10 +1923,44 @@ struct vr_stereo_menu_items
 	{
 		nm_set_item_text(m[preview], "");
 		nm_set_item_text(m[hint], over_game ? "" : "Fuse the white cross, then set depth");
-		nm_set_item_number(m[depth], "Stereo depth (%)", PlayerCfg.VRKitCalibration.depth_percent, 0, 100);
-		nm_set_item_number(m[world_scale], "World scale (%)", PlayerCfg.VRKitCalibration.world_scale_percent,
-			switch_vr_min_world_scale, switch_vr_max_world_scale);
+		for (std::size_t i = 0; i != slider_count; ++i)
+			nm_set_item_slider(m[first_slider + i], labels[i].data(), 0, 0, switch_vr_slider_positions - 1, slider_text[i]);
 		nm_set_item_menu(m[reset], "Reset stereo defaults");
+		update_sliders(PlayerCfg.VRKitCalibration);
+	}
+
+	// The slider position closest to a saved value.
+	static int nearest(const std::array<uint8_t, switch_vr_slider_positions> &values, const unsigned value)
+	{
+		const auto gap = [value](const unsigned v) { return v > value ? v - value : value - v; };
+		std::size_t best = 0;
+		for (std::size_t i = 1; i != values.size(); ++i)
+			if (gap(values[i]) < gap(values[best]))
+				best = i;
+		return best;
+	}
+
+	void update_labels(const switch_vr_calibration &cfg)
+	{
+		const auto label = [this](const std::size_t item) { return labels[item - first_slider].data(); };
+		constexpr std::size_t size = std::tuple_size<decltype(labels)::value_type>::value;
+		snprintf(label(depth), size, "Stereo depth: %u%%", static_cast<unsigned>(cfg.depth_percent));
+		snprintf(label(world_scale), size, "World scale: %u%%", static_cast<unsigned>(cfg.world_scale_percent));
+		snprintf(label(interface_size), size, "Interface size: %u%%", static_cast<unsigned>(cfg.interface_size_percent));
+		if (cfg.interface_distance_step < switch_vr_interface_distances.size())
+			snprintf(label(interface_distance), size, "Interface dist.: %u",
+				static_cast<unsigned>(switch_vr_interface_distances[cfg.interface_distance_step]));
+		else
+			snprintf(label(interface_distance), size, "Interface dist.: far");
+	}
+
+	void update_sliders(const switch_vr_calibration &cfg)
+	{
+		m[depth].value = nearest(switch_vr_depth_values, cfg.depth_percent);
+		m[world_scale].value = nearest(switch_vr_world_scale_values, cfg.world_scale_percent);
+		m[interface_size].value = nearest(switch_vr_interface_size_values, cfg.interface_size_percent);
+		m[interface_distance].value = cfg.interface_distance_step;
+		update_labels(cfg);
 	}
 };
 
@@ -1975,26 +2012,31 @@ struct vr_stereo_menu final : vr_stereo_menu_items, newmenu
 			case event_type::newmenu_changed:
 			{
 				const auto item = static_cast<const d_change_event &>(event).citem;
-				if (item == depth && m[depth].value != cfg.depth_percent)
-				{
-					cfg.depth_percent = m[depth].value;
-					switch_vr_log_calibration();
-				}
-				else if (item == world_scale && m[world_scale].value != cfg.world_scale_percent)
-				{
-					cfg.world_scale_percent = m[world_scale].value;
-					switch_vr_log_calibration();
-				}
+				const auto position = m[item].value;
+				if (item == depth)
+					cfg.depth_percent = switch_vr_depth_values[position];
+				else if (item == world_scale)
+					cfg.world_scale_percent = switch_vr_world_scale_values[position];
+				else if (item == interface_size)
+					cfg.interface_size_percent = switch_vr_interface_size_values[position];
+				else if (item == interface_distance)
+					cfg.interface_distance_step = position;
+				else
+					break;
+				update_labels(cfg);
+				switch_vr_log_calibration();
 				break;
 			}
 			case event_type::newmenu_selected:
 			{
 				if (static_cast<const d_select_event &>(event).citem == reset)
 				{
-					cfg.depth_percent = switch_vr_calibration{}.depth_percent;
-					cfg.world_scale_percent = switch_vr_calibration{}.world_scale_percent;
-					m[depth].value = cfg.depth_percent;
-					m[world_scale].value = cfg.world_scale_percent;
+					constexpr switch_vr_calibration defaults{};
+					cfg.depth_percent = defaults.depth_percent;
+					cfg.world_scale_percent = defaults.world_scale_percent;
+					cfg.interface_size_percent = defaults.interface_size_percent;
+					cfg.interface_distance_step = defaults.interface_distance_step;
+					update_sliders(cfg);
 					switch_vr_log_calibration();
 				}
 				return window_event_result::handled;

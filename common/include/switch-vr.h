@@ -7,6 +7,7 @@
 
 #ifdef __SWITCH__
 #include <algorithm>
+#include <array>
 #include <cstdint>
 
 namespace dcx {
@@ -30,6 +31,31 @@ inline constexpr int switch_vr_max_edge_distortion = 60;
 inline constexpr unsigned switch_vr_min_world_scale = 1;
 inline constexpr unsigned switch_vr_max_world_scale = 150;
 inline constexpr int switch_vr_max_gyro_bias_mdeg_per_second = 500;
+/* All 2D is drawn on one 16:9 interface panel. At 100% the panel covers
+ * the same part of each eye as the interface did before the panel existed.
+ */
+inline constexpr unsigned switch_vr_min_interface_size = 30;
+inline constexpr unsigned switch_vr_max_interface_size = 150;
+// Panel distances in game units, like world objects. Beyond about 200 units
+// the eye shift is below a pixel, so the step after the last one is infinity.
+inline constexpr std::array<uint16_t, 20> switch_vr_interface_distances{{
+	2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100, 150, 200,
+}};
+/* The Stereo depth sliders share one length: each offers these values,
+ * and the distance slider offers the distances and infinity. A saved value
+ * between them is kept until the player moves its slider.
+ */
+inline constexpr std::size_t switch_vr_slider_positions = switch_vr_interface_distances.size() + 1;
+inline constexpr std::array<uint8_t, switch_vr_slider_positions> switch_vr_depth_values{{
+	0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100,
+}};
+inline constexpr std::array<uint8_t, switch_vr_slider_positions> switch_vr_world_scale_values{{
+	1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150,
+}};
+inline constexpr std::array<uint8_t, switch_vr_slider_positions> switch_vr_interface_size_values{{
+	30, 40, 50, 60, 70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130, 135, 140, 145, 150,
+}};
+inline constexpr uint8_t switch_vr_interface_distance_infinite = switch_vr_interface_distances.size();
 
 // Keep the radial map increasing throughout the lens. For k2 < 0 its
 // derivative is smallest at one endpoint. For k2 >= 0 the k1 limit suffices.
@@ -60,9 +86,11 @@ struct switch_vr_calibration
 	switch_vr_panel_profile panel{switch_vr_panel_profile::automatic};
 	int8_t distortion{switch_vr_default_distortion}; // Radial k1 times 100.
 	int8_t edge_distortion{switch_vr_default_edge_distortion}; // Radial k2 times 100.
-	uint8_t world_scale_percent{30};
+	uint8_t world_scale_percent{50};
 	bool head_tracking{};
 	int16_t gyro_bias_mdeg_per_second{};
+	uint8_t interface_size_percent{100};
+	uint8_t interface_distance_step{switch_vr_interface_distance_infinite};
 	bool operator==(const switch_vr_calibration &) const = default;
 };
 
@@ -73,7 +101,6 @@ struct switch_vr_calibration
 #include "fwd-gr.h"
 #include "fwd-vecmat.h"
 #include "maths.h"
-#include <optional>
 #include <utility>
 
 namespace dcx {
@@ -112,15 +139,6 @@ public:
 	scoped_switch_vr_screenshot &operator=(const scoped_switch_vr_screenshot &) = delete;
 };
 
-class scoped_switch_vr_ship_hud
-{
-	std::optional<scoped_switch_vr_view> view;
-
-public:
-	explicit scoped_switch_vr_ship_hud(const vms_matrix *head_rotation);
-	~scoped_switch_vr_ship_hud();
-};
-
 bool switch_vr_active();
 int switch_vr_eye();
 fix switch_vr_eye_offset();
@@ -130,6 +148,12 @@ inline bool switch_vr_world_view()
 	return switch_vr_eye() != 0;
 }
 void switch_vr_begin_frame();
+/* The head rotation for this frame, or nullptr to keep the interface panel
+ * in front of the eyes. The game window sets it each frame before drawing,
+ * and menus, briefings and movies outside it after the frame begins; with
+ * a rotation the panel stays put while the head turns.
+ */
+void switch_vr_set_interface_rotation(const vms_matrix *head_rotation);
 void switch_vr_close();
 void switch_vr_present();
 void switch_vr_set_viewport(int x, int y, int width, int height);

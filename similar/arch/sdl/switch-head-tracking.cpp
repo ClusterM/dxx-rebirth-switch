@@ -4,9 +4,12 @@
 #include "switch-head-tracking.h"
 
 #if defined(__SWITCH__) && DXX_USE_OGL
+#include "automap.h"
 #include "console.h"
+#include "joy.h"
 #include "game.h"
 #include "playsave.h"
+#include "switch-vr.h"
 #include "vecmat.h"
 #include <SDL_timer.h>
 #include <algorithm>
@@ -335,9 +338,8 @@ std::optional<orientation> poll_sensor(const uint64_t now)
 		corrected = yaw_rotation(sensor.yaw_correction) * align_to_gravity(*raw, sensor.gravity, sensor.gravity_acquired);
 	}
 	sensor.corrected = corrected;
-
-	if (flight_tracking)
-		update_camera_pose(corrected);
+	// Menus use the pose too, so the heading carries into and out of a level.
+	update_camera_pose(corrected);
 	return raw;
 }
 
@@ -378,12 +380,38 @@ void switch_head_tracking_update_menu()
 {
 	const auto game = ::dsx::Game_wind;
 	if (!game || !game->is_visible())
+	{
 		switch_head_tracking_update(false);
+		// The game window sets the rotation itself while it is drawn.
+		switch_vr_set_interface_rotation(switch_head_tracking_interface_pose());
+	}
 }
 
 const vms_matrix *switch_head_tracking_pose()
 {
 	return flight_tracking && !calibration_start && sensor.pose ? &*sensor.pose : nullptr;
+}
+
+const vms_matrix *switch_head_tracking_interface_pose()
+{
+	return !calibration_start && sensor.pose ? &*sensor.pose : nullptr;
+}
+
+bool switch_head_tracking_recenter_from_menu()
+{
+	// The game window centers with its own message, and the Descent II
+	// automap opens its marker menu with the same buttons.
+	const auto front = window_get_front();
+	if (!sensor.started || calibration_start || !front || front == ::dsx::Game_wind)
+		return false;
+#if DXX_BUILD_DESCENT == 2
+	if (Automap_active)
+		return false;
+#endif
+	if (!switch_controller_take_minus_combo())
+		return false;
+	switch_head_tracking_recenter();
+	return true;
 }
 
 switch_head_tracking_recenter_result switch_head_tracking_recenter()
