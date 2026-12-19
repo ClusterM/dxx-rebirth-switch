@@ -10,6 +10,7 @@
 #include "internal.h"
 #include "palette.h"
 #include "playsave.h"
+#include "switch-controller.h"
 #include "switch-display.h"
 #include "vecmat.h"
 #include <algorithm>
@@ -1147,7 +1148,14 @@ void switch_vr_begin_frame()
 	if (!grd_curscreen || vr.view != switch_vr_view::interface)
 		return;
 	const auto mode = grd_curscreen->get_screen_mode();
-	const bool requested = (::PlayerCfg.VRKitStereoscopic3D || vr.calibrating) &&
+	// The calibration screens keep stereo, so the option cannot hide them.
+	const bool joycon_attached = ::PlayerCfg.VRKitStereoscopic3D &&
+		::PlayerCfg.VRKitCalibration.off_with_attached_joycon && switch_controller_rail_attached();
+	static bool reported_joycon_attached;
+	if (std::exchange(reported_joycon_attached, joycon_attached) != joycon_attached)
+		con_printf(CON_NORMAL, "Switch VR: Joy-Con %s, stereoscopic 3D %s", joycon_attached ? "attached" : "detached",
+			joycon_attached ? "paused" : "allowed");
+	const bool requested = ((::PlayerCfg.VRKitStereoscopic3D && !joycon_attached) || vr.calibrating) &&
 		appletGetOperationMode() == AppletOperationMode_Handheld;
 	const auto previous_distortion = vr.lenses.distortion;
 	if (requested)

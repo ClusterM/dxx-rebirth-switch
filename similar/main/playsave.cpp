@@ -161,6 +161,7 @@ constexpr const char *weapon_wheel_button_keys[]{"weapon_wheel_button1", "weapon
 #define VR_KIT_EDGE_DISTORTION_TEXT "vr_kit_distortion_k2"
 #define VR_KIT_WORLD_SCALE_TEXT "vr_kit_world_scale_percent"
 #define VR_KIT_HEAD_TRACKING_TEXT "vr_kit_head_tracking"
+#define VR_KIT_OFF_WITH_JOYCON_TEXT "vr_kit_off_with_attached_joycon"
 #define VR_KIT_GYRO_BIAS_TEXT "vr_kit_gyro_bias_mdeg_s"
 #define VR_KIT_INTERFACE_SIZE_TEXT "vr_kit_interface_size_percent"
 #define VR_KIT_INTERFACE_DISTANCE_TEXT "vr_kit_interface_distance"
@@ -504,6 +505,11 @@ static void read_player_dxx(const char *filename)
 				if (!strcmp(line, VR_KIT_HEAD_TRACKING_TEXT))
 				{
 					PlayerCfg.VRKitCalibration.head_tracking = !strcmp(value, "1");
+					continue;
+				}
+				if (!strcmp(line, VR_KIT_OFF_WITH_JOYCON_TEXT))
+				{
+					PlayerCfg.VRKitCalibration.off_with_attached_joycon = !strcmp(value, "1");
 					continue;
 				}
 				if (!strcmp(line, VR_KIT_OLED_TEXT))
@@ -1022,6 +1028,7 @@ static int write_player_dxx(const char *filename)
 		PHYSFSX_printf(fout, VR_KIT_EDGE_DISTORTION_TEXT "=%d\n", calibration.edge_distortion);
 		PHYSFSX_printf(fout, VR_KIT_WORLD_SCALE_TEXT "=%u\n", static_cast<unsigned>(calibration.world_scale_percent));
 		PHYSFSX_printf(fout, VR_KIT_HEAD_TRACKING_TEXT "=%d\n", calibration.head_tracking);
+		PHYSFSX_printf(fout, VR_KIT_OFF_WITH_JOYCON_TEXT "=%d\n", calibration.off_with_attached_joycon);
 		PHYSFSX_printf(fout, VR_KIT_GYRO_BIAS_TEXT "=%d\n", calibration.gyro_bias_mdeg_per_second);
 		PHYSFSX_printf(fout, VR_KIT_INTERFACE_SIZE_TEXT "=%u\n", static_cast<unsigned>(calibration.interface_size_percent));
 		PHYSFSX_printf(fout, VR_KIT_INTERFACE_DISTANCE_TEXT "=%u\n",

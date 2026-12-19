@@ -636,6 +636,22 @@ bool switch_controller_is_handheld()
 	return active_slot && npad_ids[*active_slot] == HidNpadIdType_Handheld;
 }
 
+bool switch_controller_rail_attached()
+{
+	// The device type names each half on the rails. With dual handheld
+	// activation the Npad can stay disconnected while only one half is
+	// attached, so check the type before the Npad attributes.
+	constexpr u32 rail_devices = HidDeviceTypeBits_HandheldLeft | HidDeviceTypeBits_HandheldRight |
+		HidDeviceTypeBits_HandheldLarkHvcLeft | HidDeviceTypeBits_HandheldLarkHvcRight |
+		HidDeviceTypeBits_HandheldLarkNesLeft | HidDeviceTypeBits_HandheldLarkNesRight;
+	if (hidGetNpadDeviceType(HidNpadIdType_Handheld) & rail_devices)
+		return true;
+	HidNpadHandheldState state{};
+	constexpr u32 connected = HidNpadAttribute_IsConnected | HidNpadAttribute_IsLeftConnected |
+		HidNpadAttribute_IsRightConnected;
+	return hidGetNpadStatesHandheld(HidNpadIdType_Handheld, &state, 1) && (state.attributes & connected);
+}
+
 HidSixAxisSensorHandle switch_controller_sensor()
 {
 	if (!active_slot)
