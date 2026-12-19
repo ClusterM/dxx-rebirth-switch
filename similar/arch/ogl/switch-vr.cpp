@@ -20,6 +20,7 @@
 #include <cstring>
 #include <numbers>
 #include <optional>
+#include <random>
 #include <vector>
 #include <EGL/egl.h>
 #include <GLES/glext.h>
@@ -148,6 +149,8 @@ struct vr_framebuffer
 	 */
 	float focal_per_scale_x{F1_0 / 36864.f}, focal_per_scale_y{F1_0 / 36864.f};
 	bool neutral_interface{};
+	// Set when the frame draws the world, which then hides the stars.
+	bool world_drawn{};
 	std::array<std::vector<mesh_vertex>, 2> mesh;
 	std::array<rectangle, 2> tiles;
 	rectangle logical{}, physical{};
@@ -681,7 +684,8 @@ bool create_eye_targets()
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, vr.eye_size, vr.eye_size, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+		// Alpha records what the frame drew, so the stars go only behind it.
+		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, vr.eye_size, vr.eye_size, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
 		vr.fbo.GenRenderbuffers(1, &eye.depth);
 		vr.fbo.BindRenderbuffer(GL_RENDERBUFFER_OES, eye.depth);
 		vr.fbo.RenderbufferStorage(GL_RENDERBUFFER_OES, GL_DEPTH_COMPONENT16_OES, vr.eye_size, vr.eye_size);
@@ -737,6 +741,196 @@ void clip_eye_half(const unsigned eye)
 		const int left = width / 2 + gap;
 		glScissor(left, 0, width - left, height);
 	}
+}
+
+struct star_vertex
+{
+	std::array<GLfloat, 3> direction;
+	std::array<GLubyte, 4> color;
+};
+
+struct star_group
+{
+	GLfloat size;
+	std::vector<star_vertex> stars;
+};
+
+/* A fixed random sky: unit directions, so the stars lie at infinity. Most
+ * are faint, a few are bright, and about a third crowd into a band across
+ * the sky.
+ */
+auto build_starfield()
+{
+	std::mt19937 random{0x5eed5747};
+	std::uniform_real_distribution<float> uniform{0, 1};
+	std::normal_distribution<float> band_spread{0, .12f};
+	constexpr float two_pi = 2 * std::numbers::pi_v<float>;
+	// The band's pole, tilted so the band crosses the default view.
+	const float pole_length = std::sqrt(.3f * .3f + .8f * .8f + .5f * .5f);
+	const std::array<float, 3> pole{{.3f / pole_length, .8f / pole_length, .5f / pole_length}};
+	// Two directions in the band's plane.
+	const float u_length = std::hypot(pole[1], pole[0]);
+	const std::array<float, 3> band_u{{-pole[1] / u_length, pole[0] / u_length, 0}};
+	const std::array<float, 3> band_v{{
+		pole[1] * band_u[2] - pole[2] * band_u[1],
+		pole[2] * band_u[0] - pole[0] * band_u[2],
+		pole[0] * band_u[1] - pole[1] * band_u[0],
+	}};
+	const auto random_direction = [&](const bool in_band) {
+		std::array<float, 3> d;
+		if (in_band)
+		{
+			const float angle = two_pi * uniform(random), height = band_spread(random);
+			for (unsigned i = 0; i < 3; ++i)
+				d[i] = std::cos(angle) * band_u[i] + std::sin(angle) * band_v[i] + height * pole[i];
+			const float length = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+			for (auto &c : d)
+				c /= length;
+		}
+		else
+		{
+			const float z = 2 * uniform(random) - 1, angle = two_pi * uniform(random);
+			const float r = std::sqrt(1 - z * z);
+			d = {{r * std::cos(angle), r * std::sin(angle), z}};
+		}
+		return d;
+	};
+	// Colour tints from hot blue-white to cool orange.
+	static constexpr std::array<std::array<float, 3>, 5> tints{{
+		{{.75f, .85f, 1.f}}, {{.9f, .95f, 1.f}}, {{1.f, 1.f, 1.f}}, {{1.f, .93f, .8f}}, {{1.f, .8f, .65f}},
+	}};
+	struct group_spec
+	{
+		GLfloat size;
+		unsigned count;
+		float min_brightness, max_brightness, band_share;
+	};
+	// The lens pass shrinks the eye image, so a star needs two pixels to
+	// stay visible. Points without smoothing round their size.
+	static constexpr std::array<group_spec, 2> specs{{
+		{2, 2800, 50, 230, .35f},
+		{3, 60, 200, 255, 0},
+	}};
+	std::array<star_group, specs.size()> groups;
+	for (unsigned g = 0; g < specs.size(); ++g)
+	{
+		const auto &spec = specs[g];
+		auto &group = groups[g];
+		group.size = spec.size;
+		group.stars.reserve(spec.count);
+		for (unsigned i = 0; i < spec.count; ++i)
+		{
+			const auto d = random_direction(uniform(random) < spec.band_share);
+			// Square the random value so faint stars outnumber bright ones.
+			const float t = uniform(random);
+			const float brightness = spec.min_brightness + (spec.max_brightness - spec.min_brightness) * t * t;
+			const auto &tint = tints[std::min<unsigned>(tints.size() - 1, uniform(random) * tints.size())];
+			star_vertex star{{{d[0], d[1], d[2]}}, {}};
+			for (unsigned c = 0; c < 3; ++c)
+				star.color[c] = static_cast<GLubyte>(std::lround(brightness * tint[c]));
+			star.color[3] = 255;
+			group.stars.push_back(star);
+		}
+	}
+	return groups;
+}
+
+/* Fill what the frame left empty with stars, when no world was drawn: the
+ * menus, briefings, movies and the automap. The stars turn with the
+ * interface panel's rotation, and both eyes see them at the same place, so
+ * they lie at infinity.
+ */
+void draw_starfield()
+{
+	if (!vr.offscreen || vr.world_drawn || vr.rings || vr.neutral_interface)
+		return;
+	static const auto starfield = build_starfield();
+	GLint blend_src{}, blend_dst{};
+	glGetIntegerv(GL_BLEND_SRC, &blend_src);
+	glGetIntegerv(GL_BLEND_DST, &blend_dst);
+	const bool blend = glIsEnabled(GL_BLEND), alpha_test = glIsEnabled(GL_ALPHA_TEST);
+	const bool depth_test = glIsEnabled(GL_DEPTH_TEST), cull_face = glIsEnabled(GL_CULL_FACE);
+	const auto texture_2d = GL_TEXTURE_2D_enabled;
+	std::array<GLfloat, 16> projection, modelview;
+	glGetFloatv(GL_PROJECTION_MATRIX, projection.data());
+	glGetFloatv(GL_MODELVIEW_MATRIX, modelview.data());
+
+	OGL_DISABLE(TEXTURE_2D);
+	glDisable(GL_ALPHA_TEST);
+	glDisable(GL_DEPTH_TEST);
+	glDisable(GL_CULL_FACE);
+	glEnable(GL_BLEND);
+	// Behind everything: only where the frame left the alpha empty.
+	glBlendFunc(GL_ONE_MINUS_DST_ALPHA, GL_ONE);
+	const auto [fx, fy] = world_focal();
+	const auto &[right, up, forward] = vr.interface_rotation ? *vr.interface_rotation : vmd_identity_matrix;
+	const std::array<GLfloat, 16> clip{{
+		fx * f2fl(right.x), fy * f2fl(up.x), 0, f2fl(forward.x),
+		fx * f2fl(right.y), fy * f2fl(up.y), 0, f2fl(forward.y),
+		fx * f2fl(right.z), fy * f2fl(up.z), 0, f2fl(forward.z),
+		0, 0, 0, 0,
+	}};
+	glMatrixMode(GL_MODELVIEW);
+	glLoadIdentity();
+	glMatrixMode(GL_PROJECTION);
+	glLoadMatrixf(clip.data());
+	glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+	glEnableClientState(GL_VERTEX_ARRAY);
+	glEnableClientState(GL_COLOR_ARRAY);
+	const float pixel_scale = vr.eye_size / static_cast<float>(preferred_eye_size);
+	glEnable(GL_SCISSOR_TEST);
+	for (unsigned eye = 0; eye < vr.eyes.size(); ++eye)
+	{
+		bind_eye(eye);
+		const auto &tile = vr.eyes[eye].region;
+		glScissor(tile.x, tile.y, tile.width, tile.height);
+		glViewport(tile.x, tile.y, tile.width, tile.height);
+		for (const auto &group : starfield)
+		{
+			glPointSize(group.size * pixel_scale);
+			glVertexPointer(3, GL_FLOAT, sizeof(star_vertex), group.stars.front().direction.data());
+			glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(star_vertex), group.stars.front().color.data());
+			glDrawArrays(GL_POINTS, 0, group.stars.size());
+		}
+	}
+	glPointSize(1);
+	glDisableClientState(GL_COLOR_ARRAY);
+	glDisableClientState(GL_VERTEX_ARRAY);
+
+	glLoadMatrixf(projection.data());
+	glMatrixMode(GL_MODELVIEW);
+	glLoadMatrixf(modelview.data());
+	glBlendFunc(blend_src, blend_dst);
+	if (!blend)
+		glDisable(GL_BLEND);
+	if (alpha_test)
+		glEnable(GL_ALPHA_TEST);
+	if (depth_test)
+		glEnable(GL_DEPTH_TEST);
+	if (cull_face)
+		glEnable(GL_CULL_FACE);
+	if (texture_2d)
+		OGL_ENABLE(TEXTURE_2D);
+	vr.physical = {};
+}
+
+/* The lens pass multiplies by the eye image's alpha, which only marks what
+ * the frame drew. Make the eye images opaque before it.
+ */
+void make_eyes_opaque()
+{
+	glEnable(GL_SCISSOR_TEST);
+	glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_TRUE);
+	glClearColor(0, 0, 0, 1);
+	for (unsigned eye = 0; eye < vr.eyes.size(); ++eye)
+	{
+		bind_eye(eye);
+		const auto &tile = vr.eyes[eye].region;
+		glScissor(tile.x, tile.y, tile.width, tile.height);
+		glClear(GL_COLOR_BUFFER_BIT);
+	}
+	glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+	glClearColor(0, 0, 0, 0);
 }
 
 void draw_lens_rings()
@@ -994,6 +1188,8 @@ scoped_switch_vr_view::scoped_switch_vr_view(const switch_vr_view view) :
 
 scoped_switch_vr_view::~scoped_switch_vr_view()
 {
+	if (vr.view == switch_vr_view::left || vr.view == switch_vr_view::right)
+		vr.world_drawn = true;
 	// The world was drawn for this eye: keep its focal length for the panel.
 	if ((vr.view == switch_vr_view::left || vr.view == switch_vr_view::right) && Matrix_scale.z > 0)
 	{
@@ -1145,6 +1341,19 @@ void switch_vr_set_interface_rotation(const vms_matrix *const head_rotation)
 		vr.interface_rotation.reset();
 }
 
+bool switch_vr_clear_interface_canvas(const grs_canvas &canvas)
+{
+	if (!vr.active || !vr.offscreen || !ui_panel_view())
+		return false;
+	const auto &bm = canvas.cv_bitmap;
+	glEnable(GL_SCISSOR_TEST);
+	glScissor(bm.bm_x, SM_H(vr.mode) - bm.bm_y - bm.bm_h, bm.bm_w, bm.bm_h);
+	glClearColor(0, 0, 0, 0);
+	glClear(GL_COLOR_BUFFER_BIT);
+	glDisable(GL_SCISSOR_TEST);
+	return true;
+}
+
 void switch_vr_set_interface_center(const grs_canvas &view)
 {
 	const auto &bm = view.cv_bitmap;
@@ -1158,6 +1367,7 @@ void switch_vr_begin_frame()
 	vr.interface_rotation.reset();
 	vr.interface_center_x = vr.interface_center_y = .5f;
 	vr.neutral_interface = false;
+	vr.world_drawn = false;
 	if (!grd_curscreen || vr.view != switch_vr_view::interface)
 		return;
 	const auto mode = grd_curscreen->get_screen_mode();
@@ -1232,7 +1442,12 @@ void switch_vr_begin_frame()
 void switch_vr_present()
 {
 	compose_ui_panel();
-	if (!vr.offscreen)
+	if (vr.offscreen)
+	{
+		draw_starfield();
+		make_eyes_opaque();
+	}
+	else
 	{
 		bind_window();
 		glBindTexture(GL_TEXTURE_2D, vr.texture);
