@@ -162,6 +162,8 @@ constexpr const char *weapon_wheel_button_keys[]{"weapon_wheel_button1", "weapon
 #define VR_KIT_WORLD_SCALE_TEXT "vr_kit_world_scale_percent"
 #define VR_KIT_HEAD_TRACKING_TEXT "vr_kit_head_tracking"
 #define VR_KIT_GYRO_BIAS_TEXT "vr_kit_gyro_bias_mdeg_s"
+#define VR_KIT_INTERFACE_SIZE_TEXT "vr_kit_interface_size_percent"
+#define VR_KIT_INTERFACE_DISTANCE_TEXT "vr_kit_interface_distance"
 #endif
 #if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
 #define ACCELEROMETER_AY_ENABLED_TEXT "accelerometer_ay_enabled"
@@ -519,7 +521,9 @@ static void read_player_dxx(const char *filename)
 				const bool vr_edge_distortion = !strcmp(line, VR_KIT_EDGE_DISTORTION_TEXT);
 				const bool vr_world_scale = !strcmp(line, VR_KIT_WORLD_SCALE_TEXT);
 				const bool vr_gyro_bias = !strcmp(line, VR_KIT_GYRO_BIAS_TEXT);
-				if (vr_lens_spacing || vr_lens_vertical || vr_depth || vr_panel || vr_distortion || vr_edge_distortion || vr_world_scale || vr_gyro_bias)
+				const bool vr_interface_size = !strcmp(line, VR_KIT_INTERFACE_SIZE_TEXT);
+				const bool vr_interface_distance = !strcmp(line, VR_KIT_INTERFACE_DISTANCE_TEXT);
+				if (vr_lens_spacing || vr_lens_vertical || vr_depth || vr_panel || vr_distortion || vr_edge_distortion || vr_world_scale || vr_gyro_bias || vr_interface_size || vr_interface_distance)
 				{
 					int parsed;
 					const auto end = value + strlen(value);
@@ -543,6 +547,16 @@ static void read_player_dxx(const char *filename)
 							calibration.world_scale_percent = parsed;
 						else if (vr_gyro_bias && parsed >= -switch_vr_max_gyro_bias_mdeg_per_second && parsed <= switch_vr_max_gyro_bias_mdeg_per_second)
 							calibration.gyro_bias_mdeg_per_second = parsed;
+						else if (vr_interface_size && std::cmp_greater_equal(parsed, switch_vr_min_interface_size) && std::cmp_less_equal(parsed, switch_vr_max_interface_size))
+							calibration.interface_size_percent = parsed;
+						else if (vr_interface_distance)
+						{
+							// The distance in game units; 0 is infinity.
+							calibration.interface_distance_step = switch_vr_interface_distance_infinite;
+							for (uint8_t step = 0; step < switch_vr_interface_distances.size(); ++step)
+								if (switch_vr_interface_distances[step] == parsed)
+									calibration.interface_distance_step = step;
+						}
 					}
 					continue;
 				}
@@ -1009,6 +1023,11 @@ static int write_player_dxx(const char *filename)
 		PHYSFSX_printf(fout, VR_KIT_WORLD_SCALE_TEXT "=%u\n", static_cast<unsigned>(calibration.world_scale_percent));
 		PHYSFSX_printf(fout, VR_KIT_HEAD_TRACKING_TEXT "=%d\n", calibration.head_tracking);
 		PHYSFSX_printf(fout, VR_KIT_GYRO_BIAS_TEXT "=%d\n", calibration.gyro_bias_mdeg_per_second);
+		PHYSFSX_printf(fout, VR_KIT_INTERFACE_SIZE_TEXT "=%u\n", static_cast<unsigned>(calibration.interface_size_percent));
+		PHYSFSX_printf(fout, VR_KIT_INTERFACE_DISTANCE_TEXT "=%u\n",
+			calibration.interface_distance_step < switch_vr_interface_distances.size()
+				? static_cast<unsigned>(switch_vr_interface_distances[calibration.interface_distance_step])
+				: 0u);
 #endif
 #if defined(__SWITCH__) && DXX_MAX_AXES_PER_JOYSTICK
 	const auto &accelerometer = PlayerCfg.Accelerometer;

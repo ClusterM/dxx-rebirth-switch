@@ -18,6 +18,7 @@
 #include <cmath>
 #include <cstring>
 #include <numbers>
+#include <optional>
 #include <vector>
 #include <EGL/egl.h>
 #include <GLES/glext.h>
@@ -92,7 +93,38 @@ struct fbo_api
 	PFNGLCHECKFRAMEBUFFERSTATUSOESPROC CheckFramebufferStatus{};
 	PFNGLDELETEFRAMEBUFFERSOESPROC DeleteFramebuffers{};
 	PFNGLDELETERENDERBUFFERSOESPROC DeleteRenderbuffers{};
+	// Optional: the interface panel needs separate alpha blending, and
+	// mipmaps keep its text steady when the panel is drawn smaller.
+	PFNGLGENERATEMIPMAPOESPROC GenerateMipmap{};
+	PFNGLBLENDFUNCSEPARATEOESPROC BlendFuncSeparate{};
 	bool ready{};
+};
+
+/* All 2D is drawn once into this panel instead of twice into the eyes. The
+ * panel keeps premultiplied colour and real coverage in alpha, and is then
+ * drawn into each eye as a quad in front of the ship or the head.
+ */
+struct ui_panel_target
+{
+	GLuint texture{}, depth{}, framebuffer{};
+	// One screen, or the next power of two when the GPU needs one for
+	// mipmaps. Then mipmaps blend the unused area into the right and top edges.
+	unsigned width{}, height{};
+	bool ready{}, dirty{}, mipmaps{};
+};
+
+enum class bound_framebuffer : uint8_t
+{
+	window,
+	left_eye,
+	right_eye,
+	ui_panel,
+};
+
+struct interface_placement
+{
+	float size{1}, inverse_distance{};
+	vms_matrix rotation{vmd_identity_matrix};
 };
 
 struct vr_framebuffer
@@ -101,6 +133,17 @@ struct vr_framebuffer
 	bool requested{}, active{}, copy_verified{}, calibrating{}, rings{}, offscreen{};
 	GLuint texture{};
 	std::array<eye_target, 2> eyes;
+	ui_panel_target ui;
+	bound_framebuffer bound{bound_framebuffer::window};
+	// Set by the game for each frame that should keep the panel in front of the ship.
+	std::optional<vms_matrix> interface_rotation;
+	/* The world camera's focal length over world scale, so that the panel
+	 * turns with the world. It is kept between frames for the automap and
+	 * menus, which draw no world. Before the first flight frame, assume the
+	 * player's default zoom of 0x9000 on a canvas with the screen's aspect.
+	 */
+	float focal_per_scale_x{F1_0 / 36864.f}, focal_per_scale_y{F1_0 / 36864.f};
+	bool neutral_interface{};
 	std::array<std::vector<mesh_vertex>, 2> mesh;
 	std::array<rectangle, 2> tiles;
 	rectangle logical{}, physical{};
@@ -139,6 +182,9 @@ bool load_fbo_api()
 	api.CheckFramebufferStatus = load_gl<PFNGLCHECKFRAMEBUFFERSTATUSOESPROC>("glCheckFramebufferStatusOES");
 	api.DeleteFramebuffers = load_gl<PFNGLDELETEFRAMEBUFFERSOESPROC>("glDeleteFramebuffersOES");
 	api.DeleteRenderbuffers = load_gl<PFNGLDELETERENDERBUFFERSOESPROC>("glDeleteRenderbuffersOES");
+	api.GenerateMipmap = load_gl<PFNGLGENERATEMIPMAPOESPROC>("glGenerateMipmapOES");
+	if (std::strstr(extensions, "GL_OES_blend_func_separate"))
+		api.BlendFuncSeparate = load_gl<PFNGLBLENDFUNCSEPARATEOESPROC>("glBlendFuncSeparateOES");
 	api.ready = api.GenFramebuffers && api.BindFramebuffer && api.FramebufferTexture2D &&
 		api.GenRenderbuffers && api.BindRenderbuffer && api.RenderbufferStorage &&
 		api.FramebufferRenderbuffer && api.CheckFramebufferStatus &&
@@ -206,12 +252,211 @@ void bind_window()
 {
 	if (vr.offscreen)
 		vr.fbo.BindFramebuffer(GL_FRAMEBUFFER_OES, 0);
+	vr.bound = bound_framebuffer::window;
 }
 
 void bind_eye(const unsigned eye)
 {
 	if (vr.offscreen)
 		vr.fbo.BindFramebuffer(GL_FRAMEBUFFER_OES, vr.eyes[eye].framebuffer);
+	vr.bound = eye ? bound_framebuffer::right_eye : bound_framebuffer::left_eye;
+}
+
+void bind_ui_panel()
+{
+	vr.fbo.BindFramebuffer(GL_FRAMEBUFFER_OES, vr.ui.framebuffer);
+	vr.bound = bound_framebuffer::ui_panel;
+}
+
+bool ui_panel_view()
+{
+	return vr.ui.ready && vr.view == switch_vr_view::interface;
+}
+
+// Until the world is drawn in a frame, use the focal length it would have.
+std::pair<float, float> world_focal()
+{
+	const float scale = f2fl(switch_vr_world_scale());
+	return {vr.focal_per_scale_x * scale, vr.focal_per_scale_y * scale};
+}
+
+interface_placement current_interface_placement()
+{
+	// Lens calibration must not depend on where the interface hangs.
+	if (!vr.ui.ready || vr.rings || vr.neutral_interface)
+		return {};
+	const auto &cfg = ::PlayerCfg.VRKitCalibration;
+	interface_placement placement{cfg.interface_size_percent / 100.f};
+	if (cfg.interface_distance_step < switch_vr_interface_distances.size())
+		placement.inverse_distance = 1.f / switch_vr_interface_distances[cfg.interface_distance_step];
+	if (vr.interface_rotation)
+		placement.rotation = *vr.interface_rotation;
+	return placement;
+}
+
+/* Projection for 2D vertices in the logical viewport, where (0, 0) and
+ * (1, 1) are its corners, onto the interface panel as one eye sees it.
+ *
+ * The panel is a rectangle facing the ship at the chosen distance. A panel
+ * point is a direction (tx, ty, 1) from the ship, scaled to that distance.
+ * Its view space position is the head rotation applied to it, less the eye
+ * offset. Dividing everything by the distance leaves the eye offset as a
+ * disparity that vanishes at infinity. The clip W is the view space depth,
+ * so GLES clips the panel when it is beside or behind the player.
+ */
+std::array<GLfloat, 16> interface_clip_matrix(const unsigned eye, const rectangle &logical,
+	const interface_placement &placement)
+{
+	const float screen_w = SM_W(vr.mode), screen_h = SM_H(vr.mode);
+	const float half_w = vr.lenses.ui_half_width * placement.size;
+	const auto [fx, fy] = world_focal();
+	const float tw = half_w / fx;
+	const float th = half_w * screen_h / screen_w / fy;
+	// Panel fractions from vertex coordinates, with Y up.
+	const float u_scale = logical.width / screen_w, u_offset = logical.x / screen_w;
+	const float v_scale = logical.height / screen_h, v_offset = (screen_h - logical.y - logical.height) / screen_h;
+	const float tx_u = 2 * u_scale * tw, tx_1 = (2 * u_offset - 1) * tw;
+	const float ty_v = 2 * v_scale * th, ty_1 = (2 * v_offset - 1) * th;
+	// The left eye sits at -offset, so the panel moves right in its view.
+	const float disparity = (eye ? -1.f : 1.f) * f2fl(switch_vr_eye_offset()) * placement.inverse_distance;
+	const auto &[right, up, forward] = placement.rotation;
+	const auto constant = [&](const vms_vector &axis) {
+		return f2fl(axis.x) * tx_1 + f2fl(axis.y) * ty_1 + f2fl(axis.z);
+	};
+	return {{
+		fx * f2fl(right.x) * tx_u, fy * f2fl(up.x) * tx_u, 0, f2fl(forward.x) * tx_u,
+		fx * f2fl(right.y) * ty_v, fy * f2fl(up.y) * ty_v, 0, f2fl(forward.y) * ty_v,
+		0, 0, 0, 0,
+		fx * (constant(right) + disparity), fy * constant(up), 0, constant(forward),
+	}};
+}
+
+void clear_ui_panel()
+{
+	bind_ui_panel();
+	glDisable(GL_SCISSOR_TEST);
+	glViewport(0, 0, vr.ui.width, vr.ui.height);
+	glClearColor(0, 0, 0, 0);
+	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+	vr.ui.dirty = false;
+	vr.physical = {};
+}
+
+/* Keep coverage in alpha: an ordinary blend adds the source alpha, while an
+ * additive or darkening blend leaves coverage alone. Upstream code sets the
+ * colour blend with glBlendFunc, which also resets the alpha factors.
+ */
+void apply_ui_panel_alpha_blend()
+{
+	if (!glIsEnabled(GL_BLEND))
+		return;
+	GLint src{}, dst{}, src_alpha{}, dst_alpha{};
+	glGetIntegerv(GL_BLEND_SRC_RGB_OES, &src);
+	glGetIntegerv(GL_BLEND_DST_RGB_OES, &dst);
+	glGetIntegerv(GL_BLEND_SRC_ALPHA_OES, &src_alpha);
+	glGetIntegerv(GL_BLEND_DST_ALPHA_OES, &dst_alpha);
+	const bool keep_coverage = dst == GL_ONE || src == GL_ZERO;
+	const GLint want_src = keep_coverage ? GL_ZERO : GL_ONE;
+	const GLint want_dst = keep_coverage ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA;
+	if (src_alpha != want_src || dst_alpha != want_dst)
+		vr.fbo.BlendFuncSeparate(src, dst, want_src, want_dst);
+}
+
+/* Draw what the panel holds into both eyes, then empty it. Anything drawn
+ * into the eyes afterwards lies over it, and later 2D lies over both, so
+ * the order of drawing is kept.
+ */
+void compose_ui_panel()
+{
+	if (!vr.ui.dirty)
+		return;
+	const auto placement = current_interface_placement();
+	GLint blend_src{}, blend_dst{};
+	glGetIntegerv(GL_BLEND_SRC_RGB_OES, &blend_src);
+	glGetIntegerv(GL_BLEND_DST_RGB_OES, &blend_dst);
+	const bool blend = glIsEnabled(GL_BLEND), alpha_test = glIsEnabled(GL_ALPHA_TEST);
+	const bool depth_test = glIsEnabled(GL_DEPTH_TEST), cull_face = glIsEnabled(GL_CULL_FACE);
+	const auto texture_2d = GL_TEXTURE_2D_enabled;
+	std::array<GLfloat, 16> projection, modelview;
+	std::array<GLfloat, 4> color;
+	glGetFloatv(GL_PROJECTION_MATRIX, projection.data());
+	glGetFloatv(GL_MODELVIEW_MATRIX, modelview.data());
+	glGetFloatv(GL_CURRENT_COLOR, color.data());
+
+	OGL_ENABLE(TEXTURE_2D);
+	glBindTexture(GL_TEXTURE_2D, vr.ui.texture);
+	if (vr.ui.mipmaps)
+		vr.fbo.GenerateMipmap(GL_TEXTURE_2D);
+	glDisable(GL_ALPHA_TEST);
+	glDisable(GL_DEPTH_TEST);
+	glDisable(GL_CULL_FACE);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+	glColor4f(1, 1, 1, 1);
+	glMatrixMode(GL_MODELVIEW);
+	glLoadIdentity();
+	glMatrixMode(GL_PROJECTION);
+	const float u = static_cast<float>(SM_W(vr.mode)) / vr.ui.width;
+	const float v = static_cast<float>(SM_H(vr.mode)) / vr.ui.height;
+	static constexpr std::array<GLfloat, 8> positions{{0, 0, 1, 0, 0, 1, 1, 1}};
+	const std::array<GLfloat, 8> uvs{{0, 0, u, 0, 0, v, u, v}};
+	glDisableClientState(GL_COLOR_ARRAY);
+	glEnableClientState(GL_VERTEX_ARRAY);
+	glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+	glVertexPointer(2, GL_FLOAT, 0, positions.data());
+	glTexCoordPointer(2, GL_FLOAT, 0, uvs.data());
+	const rectangle whole{0, 0, SM_W(vr.mode), SM_H(vr.mode)};
+	glEnable(GL_SCISSOR_TEST);
+	for (unsigned eye = 0; eye < vr.eyes.size(); ++eye)
+	{
+		bind_eye(eye);
+		const auto &tile = vr.eyes[eye].region;
+		glScissor(tile.x, tile.y, tile.width, tile.height);
+		glViewport(tile.x, tile.y, tile.width, tile.height);
+		glLoadMatrixf(interface_clip_matrix(eye, whole, placement).data());
+		glDrawArrays(GL_TRIANGLE_STRIP, 0, positions.size() / 2);
+	}
+	glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+	glDisableClientState(GL_VERTEX_ARRAY);
+
+	glLoadMatrixf(projection.data());
+	glMatrixMode(GL_MODELVIEW);
+	glLoadMatrixf(modelview.data());
+	glColor4f(color[0], color[1], color[2], color[3]);
+	glBlendFunc(blend_src, blend_dst);
+	if (!blend)
+		glDisable(GL_BLEND);
+	if (alpha_test)
+		glEnable(GL_ALPHA_TEST);
+	if (depth_test)
+		glEnable(GL_DEPTH_TEST);
+	if (cull_face)
+		glEnable(GL_CULL_FACE);
+	if (texture_2d == 0)
+		OGL_DISABLE(TEXTURE_2D);
+	clear_ui_panel();
+}
+
+/* Draw 2D meant for one eye straight into that eye, placed on the panel.
+ * The caller composes the panel first: doing it here, between setting up the
+ * vertex arrays and drawing them, would replace those arrays.
+ */
+void draw_on_interface_eye(const GLenum mode, const GLint first, const GLsizei count)
+{
+	const unsigned eye = vr.interface_eye != 0;
+	std::array<GLfloat, 16> projection;
+	glGetFloatv(GL_PROJECTION_MATRIX, projection.data());
+	bind_eye(eye);
+	const auto &tile = vr.eyes[eye].region;
+	glEnable(GL_SCISSOR_TEST);
+	glScissor(tile.x, tile.y, tile.width, tile.height);
+	glViewport(tile.x, tile.y, tile.width, tile.height);
+	glMatrixMode(GL_PROJECTION);
+	glLoadMatrixf(interface_clip_matrix(eye, vr.logical, current_interface_placement()).data());
+	glDrawArrays(mode, first, count);
+	glLoadMatrixf(projection.data());
+	glMatrixMode(GL_MODELVIEW);
+	vr.physical = {};
 }
 
 void apply_viewport(const rectangle &region)
@@ -246,13 +491,21 @@ void apply_view()
 		glDisable(GL_SCISSOR_TEST);
 		apply_viewport({0, 0, SM_W(vr.mode), SM_H(vr.mode)});
 	}
-	else if (vr.view == switch_vr_view::interface || vr.view == switch_vr_view::both_eyes)
+	else if (ui_panel_view())
 	{
-		apply_eye_view(0, vr.view == switch_vr_view::interface);
+		bind_ui_panel();
+		glDisable(GL_SCISSOR_TEST);
+		apply_viewport({0, 0, SM_W(vr.mode), SM_H(vr.mode)});
 	}
 	else
 	{
-		apply_eye_view(vr.view == switch_vr_view::right, false);
+		// The eyes are drawn over: put the panel drawn so far under it.
+		compose_ui_panel();
+		vr.physical = {};
+		if (vr.view == switch_vr_view::interface || vr.view == switch_vr_view::both_eyes)
+			apply_eye_view(0, vr.view == switch_vr_view::interface);
+		else
+			apply_eye_view(vr.view == switch_vr_view::right, false);
 	}
 }
 
@@ -325,6 +578,14 @@ void destroy_eye_targets()
 				glDeleteTextures(1, &eye.texture);
 			eye = {};
 		}
+		auto &ui = vr.ui;
+		if (ui.framebuffer)
+			vr.fbo.DeleteFramebuffers(1, &ui.framebuffer);
+		if (ui.depth)
+			vr.fbo.DeleteRenderbuffers(1, &ui.depth);
+		if (ui.texture)
+			glDeleteTextures(1, &ui.texture);
+		ui = {};
 	}
 	vr.offscreen = false;
 	vr.eye_size = 0;
@@ -339,6 +600,60 @@ void report_failure(const char *const operation, const GLenum error)
 	switch_vr_close();
 	reset_viewport();
 	reset_cockpit();
+}
+
+void create_ui_panel()
+{
+	auto &ui = vr.ui;
+	if (!vr.fbo.BlendFuncSeparate)
+	{
+		con_puts(CON_NORMAL, "Switch VR: no separate alpha blending, interface stays in front of the eyes");
+		return;
+	}
+	ui.mipmaps = vr.fbo.GenerateMipmap != nullptr;
+	const auto extensions = reinterpret_cast<const char *>(glGetString(GL_EXTENSIONS));
+	const bool npot = extensions && (std::strstr(extensions, "GL_OES_texture_npot") ||
+		std::strstr(extensions, "GL_ARB_texture_non_power_of_two"));
+	ui.width = SM_W(vr.mode);
+	ui.height = SM_H(vr.mode);
+	if (!npot)
+	{
+		ui.width = std::bit_ceil(ui.width);
+		ui.height = std::bit_ceil(ui.height);
+	}
+	glGenTextures(1, &ui.texture);
+	glBindTexture(GL_TEXTURE_2D, ui.texture);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, ui.mipmaps ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, ui.width, ui.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+	vr.fbo.GenRenderbuffers(1, &ui.depth);
+	vr.fbo.BindRenderbuffer(GL_RENDERBUFFER_OES, ui.depth);
+	vr.fbo.RenderbufferStorage(GL_RENDERBUFFER_OES, GL_DEPTH_COMPONENT16_OES, ui.width, ui.height);
+	vr.fbo.GenFramebuffers(1, &ui.framebuffer);
+	vr.fbo.BindFramebuffer(GL_FRAMEBUFFER_OES, ui.framebuffer);
+	vr.fbo.FramebufferTexture2D(GL_FRAMEBUFFER_OES, GL_COLOR_ATTACHMENT0_OES, GL_TEXTURE_2D, ui.texture, 0);
+	vr.fbo.FramebufferRenderbuffer(GL_FRAMEBUFFER_OES, GL_DEPTH_ATTACHMENT_OES, GL_RENDERBUFFER_OES, ui.depth);
+	const bool complete = ui.texture && ui.depth && ui.framebuffer &&
+		vr.fbo.CheckFramebufferStatus(GL_FRAMEBUFFER_OES) == GL_FRAMEBUFFER_COMPLETE_OES;
+	const auto error = glGetError();
+	bind_window();
+	if (!complete || error != GL_NO_ERROR)
+	{
+		if (ui.framebuffer)
+			vr.fbo.DeleteFramebuffers(1, &ui.framebuffer);
+		if (ui.depth)
+			vr.fbo.DeleteRenderbuffers(1, &ui.depth);
+		if (ui.texture)
+			glDeleteTextures(1, &ui.texture);
+		ui = {};
+		con_printf(CON_NORMAL, "Switch VR: interface panel unavailable (GL 0x%x), interface stays in front of the eyes", error);
+		return;
+	}
+	ui.ready = true;
+	con_printf(CON_NORMAL, "Switch VR: interface panel %ux%u%s", ui.width, ui.height,
+		ui.mipmaps ? " with mipmaps" : "");
 }
 
 bool create_eye_targets()
@@ -379,6 +694,7 @@ bool create_eye_targets()
 	}
 	bind_window();
 	vr.offscreen = true;
+	create_ui_panel();
 	return true;
 }
 
@@ -393,6 +709,8 @@ void clear_eye_targets()
 		glViewport(tile.x, tile.y, tile.width, tile.height);
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	}
+	if (vr.ui.ready)
+		clear_ui_panel();
 	bind_window();
 	vr.physical = {};
 }
@@ -538,6 +856,9 @@ void switch_vr_clear_eyes()
 		glScissor(tile.x, tile.y, tile.width, tile.height);
 		glClear(GL_COLOR_BUFFER_BIT);
 	}
+	// The menus below this one are on the interface panel.
+	if (vr.ui.ready)
+		clear_ui_panel();
 	apply_view();
 }
 
@@ -548,11 +869,15 @@ void switch_vr_log_calibration()
 	const bool oled = use_oled_profile();
 	const float diagonal_mm = (oled ? oled_diagonal_inches : lcd_diagonal_inches) * 25.4f;
 	const float spacing_mm = lenses.spacing_px * diagonal_mm / std::hypot(1280.f, 720.f);
-	con_printf(CON_NORMAL, "Switch VR calibration: %s (%s), spacing %u px (%.1f mm), vertical %+d px, radius %.0f px at 720p, depth %u%%, world scale %u%%, radial k1 %+.2f k2 %+.2f, eye buffer %s",
+	const unsigned interface_distance = calibration.interface_distance_step < switch_vr_interface_distances.size()
+		? switch_vr_interface_distances[calibration.interface_distance_step]
+		: 0;
+	con_printf(CON_NORMAL, "Switch VR calibration: %s (%s), spacing %u px (%.1f mm), vertical %+d px, radius %.0f px at 720p, depth %u%%, world scale %u%%, radial k1 %+.2f k2 %+.2f, interface %u%% at %u (0 is far), eye buffer %s",
 		oled ? "OLED" : "LCD", calibration.panel == switch_vr_panel_profile::automatic ? "auto" : "override",
 		lenses.spacing_px, spacing_mm, lenses.vertical_offset_px, 360 * lenses.radius_scale,
 		static_cast<unsigned>(calibration.depth_percent), static_cast<unsigned>(calibration.world_scale_percent),
-		lenses.distortion.k1, lenses.distortion.k2, vr.offscreen ? "framebuffer" : "window copy");
+		lenses.distortion.k1, lenses.distortion.k2, static_cast<unsigned>(calibration.interface_size_percent),
+		interface_distance, vr.offscreen ? "framebuffer" : "window copy");
 }
 
 void switch_vr_draw_distortion_grid()
@@ -577,6 +902,7 @@ void switch_vr_draw_distortion_grid()
 	}
 	static constexpr std::array<GLfloat, 8> axes{{.5f, 0, .5f, 1, 0, .5f, 1, .5f}};
 
+	vr.neutral_interface = true;
 	ogl_end_frame();
 	OGL_DISABLE(TEXTURE_2D);
 	glDisableClientState(GL_COLOR_ARRAY);
@@ -620,28 +946,37 @@ void switch_vr_draw_stereo_targets(grs_canvas &canvas, const int x, const int y,
 	const auto black = gr_find_closest_color(0, 0, 0);
 	const int stroke = std::max(1, size / 8);
 	gr_rect(canvas, x - size * 8, y - size * 2, x + size * 8, y + size * 2, black);
-	gr_rect(canvas, x - size, y - stroke, x + size, y + stroke, white);
-	gr_rect(canvas, x - stroke, y - size, x + stroke, y + size, white);
-	const auto draw_depth_targets = [&](const int eye) {
-		// Parallel cameras: zero disparity is infinity. A nearer point
-		// shifts toward the nose by eye offset over distance.
-		const float shift = f2fl(switch_vr_eye_offset()) * eye * SWIDTH *
-			f2fl(switch_vr_world_scale()) / (2 * vr.lenses.ui_half_width);
-		const int near_x = x - size * 4 - std::lround(shift / 8);
-		const int far_x = x + size * 4 - std::lround(shift / 80);
+	const auto placement = current_interface_placement();
+	const auto draw_targets = [&](const int eye) {
+		// Parallel cameras: zero disparity is infinity. A point at a
+		// distance shifts toward the nose by eye offset over distance. The
+		// panel is already shifted for its own distance, so each target
+		// takes only the difference.
+		const float shift = f2fl(switch_vr_eye_offset()) * eye * SWIDTH * world_focal().first /
+			(2 * vr.lenses.ui_half_width * placement.size);
+		const auto offset = [&](const float inverse_distance) {
+			return static_cast<int>(std::lround(shift * (placement.inverse_distance - inverse_distance)));
+		};
+		const int cross_x = x + offset(0);
+		gr_rect(canvas, cross_x - size, y - stroke, cross_x + size, y + stroke, white);
+		gr_rect(canvas, cross_x - stroke, y - size, cross_x + stroke, y + size, white);
+		const int near_x = x - size * 4 + offset(1.f / 8);
+		const int far_x = x + size * 4 + offset(1.f / 80);
 		gr_ubox(canvas, near_x - size, y - size, near_x + size, y + size, green);
 		gr_ubox(canvas, far_x - size, y - size, far_x + size, y + size, amber);
 	};
 	if (switch_vr_active())
 	{
+		// The menu lies under the targets.
+		compose_ui_panel();
 		vr.interface_eye = 0;
-		draw_depth_targets(-1);
+		draw_targets(-1);
 		vr.interface_eye = 1;
-		draw_depth_targets(1);
+		draw_targets(1);
 		vr.interface_eye = -1;
 	}
 	else
-		draw_depth_targets(0);
+		draw_targets(0);
 }
 
 scoped_switch_vr_view::scoped_switch_vr_view(const switch_vr_view view) :
@@ -653,53 +988,19 @@ scoped_switch_vr_view::scoped_switch_vr_view(const switch_vr_view view) :
 
 scoped_switch_vr_view::~scoped_switch_vr_view()
 {
+	// The world was drawn for this eye: keep its focal length for the panel.
+	if ((vr.view == switch_vr_view::left || vr.view == switch_vr_view::right) && Matrix_scale.z > 0)
+	{
+		const float scale = f2fl(Matrix_scale.z) * f2fl(switch_vr_world_scale());
+		vr.focal_per_scale_x = f2fl(Matrix_scale.x) / scale;
+		vr.focal_per_scale_y = f2fl(Matrix_scale.y) / scale;
+	}
 	vr.view = previous;
 	if (vr.active)
 	{
 		vr.physical = {};
 		apply_view();
 	}
-}
-
-scoped_switch_vr_ship_hud::scoped_switch_vr_ship_hud(const vms_matrix *const head_rotation)
-{
-	if (!head_rotation)
-		return;
-	const auto &tile = vr.eyes[0].region;
-	const auto area = interface_region(tile);
-	const float focal_x = f2fl(Matrix_scale.x) / f2fl(Matrix_scale.z);
-	const float focal_y = f2fl(Matrix_scale.y) / f2fl(Matrix_scale.z);
-	const float width = 2.f * area.width / tile.width / focal_x;
-	const float height = 2.f * area.height / tile.height / focal_y;
-	const float left = (2.f * (area.x - tile.x) / tile.width - 1) / focal_x;
-	const float bottom = (2.f * (area.y - tile.y) / tile.height - 1) / focal_y;
-	const auto &[right, up, forward] = *head_rotation;
-	const auto direction = [&](const vms_vector &axis) {
-		return f2fl(axis.x) * left + f2fl(axis.y) * bottom + f2fl(axis.z);
-	};
-	// Turn each existing 2D vertex into a ray from the neutral ship view.
-	// Project that ray in head space. Its projected Z becomes clip W, so
-	// GLES clips HUD that moves behind the viewer or outside the eye view.
-	const std::array<GLfloat, 16> transform{{
-		focal_x * f2fl(right.x) * width, focal_y * f2fl(up.x) * width, 0, f2fl(forward.x) * width,
-		focal_x * f2fl(right.y) * height, focal_y * f2fl(up.y) * height, 0, f2fl(forward.y) * height,
-		0, 0, 0, 0,
-		focal_x * direction(right), focal_y * direction(up), 0, direction(forward),
-	}};
-	view.emplace(switch_vr_view::both_eyes);
-	glMatrixMode(GL_PROJECTION);
-	glPushMatrix();
-	glLoadMatrixf(transform.data());
-	glMatrixMode(GL_MODELVIEW);
-}
-
-scoped_switch_vr_ship_hud::~scoped_switch_vr_ship_hud()
-{
-	if (!view)
-		return;
-	glMatrixMode(GL_PROJECTION);
-	glPopMatrix();
-	glMatrixMode(GL_MODELVIEW);
 }
 
 scoped_switch_vr_screenshot::scoped_switch_vr_screenshot() :
@@ -729,6 +1030,34 @@ void switch_vr_set_viewport(const int x, const int y, const int width, const int
 
 void ogl_draw_arrays(const GLenum mode, const GLint first, const GLsizei count)
 {
+	if (vr.active && ui_panel_view())
+	{
+		if (vr.interface_eye >= 0)
+		{
+			draw_on_interface_eye(mode, first, count);
+			apply_view();
+			return;
+		}
+		if (vr.bound != bound_framebuffer::ui_panel)
+			apply_view();
+		apply_ui_panel_alpha_blend();
+		vr.ui.dirty = true;
+		if (mode == GL_LINES || mode == GL_LINE_LOOP || mode == GL_LINE_STRIP)
+		{
+			// The panel is shown smaller than it is drawn. Widen lines by
+			// as much, so that thin lines keep their brightness.
+			GLfloat width{};
+			glGetFloatv(GL_LINE_WIDTH, &width);
+			const auto &tile = vr.eyes[0].region;
+			const float shown = tile.width * vr.lenses.ui_half_width * current_interface_placement().size;
+			glLineWidth(width * std::max(1.f, SM_W(vr.mode) / shown));
+			glDrawArrays(mode, first, count);
+			glLineWidth(width);
+			return;
+		}
+		glDrawArrays(mode, first, count);
+		return;
+	}
 	if (vr.active && (vr.view == switch_vr_view::interface || vr.view == switch_vr_view::both_eyes))
 	{
 		const bool ui = vr.view == switch_vr_view::interface;
@@ -753,9 +1082,44 @@ std::pair<float, float> switch_vr_ui_position(const float x, const float y)
 	const float r2 = px * px + py * py;
 	if (r2 > 1 || std::abs(x - .5f) < half_gap)
 		return {-1, -1};
+	const float scale = vr.lenses.distortion.sample_scale(r2) / vr.lenses.eye_fov_radius;
+	if (vr.ui.ready)
+	{
+		// Follow the ray through this point of the eye view to the panel:
+		// solve clip = M * (u, v, 1) = w * (nx, ny, 1) for u, v and w.
+		const float nx = px * scale, ny = -py * scale;
+		const rectangle whole{0, 0, SM_W(vr.mode), SM_H(vr.mode)};
+		const auto m = interface_clip_matrix(eye, whole, current_interface_placement());
+		const std::array<std::array<float, 3>, 3> a{{
+			{{m[0], m[4], -nx}},
+			{{m[1], m[5], -ny}},
+			{{m[3], m[7], -1}},
+		}};
+		const std::array<float, 3> rhs{{-m[12], -m[13], -m[15]}};
+		const auto det3 = [](const std::array<std::array<float, 3>, 3> &k) {
+			return k[0][0] * (k[1][1] * k[2][2] - k[1][2] * k[2][1]) -
+				k[0][1] * (k[1][0] * k[2][2] - k[1][2] * k[2][0]) +
+				k[0][2] * (k[1][0] * k[2][1] - k[1][1] * k[2][0]);
+		};
+		const float det = det3(a);
+		if (std::abs(det) < 1e-9f)
+			return {-1, -1};
+		std::array<float, 3> solution;
+		for (unsigned column = 0; column < 3; ++column)
+		{
+			auto k = a;
+			for (unsigned row = 0; row < 3; ++row)
+				k[row][column] = rhs[row];
+			solution[column] = det3(k) / det;
+		}
+		const auto [u, v, w] = solution;
+		// The ray must meet the panel in front of the eye.
+		if (w <= 0)
+			return {-1, -1};
+		return {u, 1 - v};
+	}
 	const auto &tile = vr.eyes[eye].region;
 	const auto ui = interface_region(tile);
-	const float scale = vr.lenses.distortion.sample_scale(r2) / vr.lenses.eye_fov_radius;
 	const float tile_x = tile.x + .5f * (1 + px * scale) * tile.width;
 	const float tile_y = tile.y + .5f * (1 + py * scale) * tile.height;
 	return {(tile_x - ui.x) / ui.width, (tile_y - (tile.y + tile.height - ui.y - ui.height)) / ui.height};
@@ -767,8 +1131,19 @@ void switch_vr_close()
 	vr.active = false;
 }
 
+void switch_vr_set_interface_rotation(const vms_matrix *const head_rotation)
+{
+	if (head_rotation)
+		vr.interface_rotation = *head_rotation;
+	else
+		vr.interface_rotation.reset();
+}
+
 void switch_vr_begin_frame()
 {
+	// The game sets these again when it draws the next frame.
+	vr.interface_rotation.reset();
+	vr.neutral_interface = false;
 	if (!grd_curscreen || vr.view != switch_vr_view::interface)
 		return;
 	const auto mode = grd_curscreen->get_screen_mode();
@@ -835,6 +1210,7 @@ void switch_vr_begin_frame()
 
 void switch_vr_present()
 {
+	compose_ui_panel();
 	if (!vr.offscreen)
 	{
 		bind_window();

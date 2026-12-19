@@ -38,6 +38,12 @@ void switch_head_tracking_update_menu();
 void switch_head_tracking_suspend();
 void switch_head_tracking_center_on_next_sample();
 const vms_matrix *switch_head_tracking_pose();
+/* The head pose outside flight too, for the interface panel: menus,
+ * briefings and movies hang where the player last centered the view.
+ */
+const vms_matrix *switch_head_tracking_interface_pose();
+// Hold - and press + outside the game window to center the view.
+bool switch_head_tracking_recenter_from_menu();
 switch_head_tracking_recenter_result switch_head_tracking_recenter();
 bool switch_head_tracking_horizon_hint();
 
