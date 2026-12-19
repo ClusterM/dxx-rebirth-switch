@@ -2213,12 +2213,13 @@ struct vr_gyro_calibration_menu final : vr_gyro_calibration_menu_items, newmenu
 
 struct vr_settings_menu_items
 {
-	enum { enabled, alignment, distortion, stereo, tracking, gyro, console, count };
+	enum { enabled, joycon, alignment, distortion, stereo, tracking, gyro, console, count };
 	std::array<newmenu_item, count> m;
 
 	vr_settings_menu_items()
 	{
 		nm_set_item_checkbox(m[enabled], "VR Kit stereoscopic 3D", PlayerCfg.VRKitStereoscopic3D);
+		nm_set_item_checkbox(m[joycon], "Off with Joy-Con attached", PlayerCfg.VRKitCalibration.off_with_attached_joycon);
 		nm_set_item_menu(m[alignment], "Lens alignment...");
 		nm_set_item_menu(m[distortion], "Lens distortion...");
 		nm_set_item_menu(m[stereo], "Stereo depth...");
@@ -2244,6 +2245,8 @@ struct vr_settings_menu final : vr_settings_menu_items, newmenu
 			{
 				if (static_cast<const d_change_event &>(event).citem == enabled)
 					PlayerCfg.VRKitStereoscopic3D = m[enabled].value != 0;
+				else if (static_cast<const d_change_event &>(event).citem == joycon)
+					PlayerCfg.VRKitCalibration.off_with_attached_joycon = m[joycon].value != 0;
 				else if (static_cast<const d_change_event &>(event).citem == tracking)
 					PlayerCfg.VRKitCalibration.head_tracking = m[tracking].value != 0;
 				break;

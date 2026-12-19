@@ -14,6 +14,8 @@ void switch_init_controllers();
 void switch_poll_controller();
 void switch_flush_controller();
 bool switch_controller_is_handheld();
+// A Joy-Con or another rail controller sits on the console, whichever controller is selected.
+bool switch_controller_rail_attached();
 HidSixAxisSensorHandle switch_controller_sensor();
 
 void rumble_left_low(float hz, float amp, uint16_t duration_ms = 0, float fade = 0.0f);
