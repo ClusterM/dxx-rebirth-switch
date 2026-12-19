@@ -1179,8 +1179,8 @@ void switch_vr_draw_stereo_targets(grs_canvas &canvas, const int x, const int y,
 		draw_targets(0);
 }
 
-scoped_switch_vr_view::scoped_switch_vr_view(const switch_vr_view view) :
-	previous(std::exchange(vr.view, view))
+scoped_switch_vr_view::scoped_switch_vr_view(const switch_vr_view view, const bool fills_eye) :
+	previous(std::exchange(vr.view, view)), fills_eye(fills_eye)
 {
 	if (vr.active)
 		apply_view();
@@ -1188,7 +1188,7 @@ scoped_switch_vr_view::scoped_switch_vr_view(const switch_vr_view view) :
 
 scoped_switch_vr_view::~scoped_switch_vr_view()
 {
-	if (vr.view == switch_vr_view::left || vr.view == switch_vr_view::right)
+	if (fills_eye && (vr.view == switch_vr_view::left || vr.view == switch_vr_view::right))
 		vr.world_drawn = true;
 	// The world was drawn for this eye: keep its focal length for the panel.
 	if ((vr.view == switch_vr_view::left || vr.view == switch_vr_view::right) && Matrix_scale.z > 0)
@@ -1270,6 +1270,19 @@ void ogl_draw_arrays(const GLenum mode, const GLint first, const GLsizei count)
 		}
 		apply_eye_view(vr.interface_eye != 0, ui);
 	}
+	else if (vr.active && (vr.view == switch_vr_view::left || vr.view == switch_vr_view::right) &&
+		(mode == GL_LINES || mode == GL_LINE_LOOP || mode == GL_LINE_STRIP))
+	{
+		// The lens pass shows the eye image smaller than it is drawn, so
+		// widen lines, such as the automap's, to keep them visible.
+		GLfloat width{};
+		glGetFloatv(GL_LINE_WIDTH, &width);
+		const float shown = SM_H(vr.mode) * vr.lenses.radius_scale;
+		glLineWidth(std::ceil(width * std::max(1.f, vr.eye_size / shown)));
+		glDrawArrays(mode, first, count);
+		glLineWidth(width);
+		return;
+	}
 	glDrawArrays(mode, first, count);
 }
 
@@ -1339,6 +1352,11 @@ void switch_vr_set_interface_rotation(const vms_matrix *const head_rotation)
 		vr.interface_rotation = *head_rotation;
 	else
 		vr.interface_rotation.reset();
+}
+
+const vms_matrix *switch_vr_interface_rotation()
+{
+	return vr.interface_rotation ? &*vr.interface_rotation : nullptr;
 }
 
 bool switch_vr_clear_interface_canvas(const grs_canvas &canvas)
