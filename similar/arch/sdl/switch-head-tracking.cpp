@@ -396,6 +396,14 @@ const vms_matrix *switch_head_tracking_interface_pose()
 	return !calibration_start && sensor.pose ? &*sensor.pose : nullptr;
 }
 
+const vms_matrix *switch_head_tracking_latest_pose()
+{
+	if (calibration_start || !sensor.started || !tracking_enabled() || !can_sample())
+		return nullptr;
+	poll_sensor(SDL_GetTicks64());
+	return sensor.pose ? &*sensor.pose : nullptr;
+}
+
 bool switch_head_tracking_recenter_from_menu()
 {
 	// The game window centers with its own message.

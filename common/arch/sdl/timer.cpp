@@ -18,6 +18,8 @@
 #include "config.h"
 #include "game.h"
 #include "multi.h"
+#include "switch-vr.h"
+#include <algorithm>
 
 namespace dcx {
 
@@ -58,7 +60,12 @@ void timer_delay_bound(const unsigned caller_bound)
 	uint32_t start = FrameStart;
 	const auto multiplayer{+(Game_mode & GM_MULTI)};
 	const auto vsync{CGameCfg.VSync};
-	const auto bound = vsync ? 1000u / MAXIMUM_FPS : caller_bound;
+	const auto bound = vsync ? 1000u / MAXIMUM_FPS :
+#if defined(__SWITCH__) && DXX_USE_OGL
+		// VR keeps the display rate, so head tracking does not judder.
+		switch_vr_active() ? std::min(caller_bound, 1000u / 60) :
+#endif
+		caller_bound;
 	for (;;)
 	{
 		const uint32_t tv_now = SDL_GetTicks();
