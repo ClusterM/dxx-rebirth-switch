@@ -30,7 +30,6 @@ inline constexpr int switch_vr_min_edge_distortion = -40;
 inline constexpr int switch_vr_max_edge_distortion = 60;
 inline constexpr unsigned switch_vr_min_world_scale = 1;
 inline constexpr unsigned switch_vr_max_world_scale = 150;
-inline constexpr int switch_vr_max_gyro_bias_mdeg_per_second = 500;
 /* All 2D is drawn on one 16:9 interface panel. At 100% the panel covers
  * the same part of each eye as the interface did before the panel existed.
  */
@@ -90,7 +89,6 @@ struct switch_vr_calibration
 	bool head_tracking{};
 	// Treat an attached Joy-Con as playing without the goggles.
 	bool off_with_attached_joycon{};
-	int16_t gyro_bias_mdeg_per_second{};
 	uint8_t interface_size_percent{100};
 	uint8_t interface_distance_step{switch_vr_interface_distance_infinite};
 	bool operator==(const switch_vr_calibration &) const = default;
