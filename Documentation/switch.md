@@ -341,12 +341,14 @@ Turn on **Head tracking** in **VR Settings** to look around in flight. The game 
 
 To set the forward direction, look toward the horizon. Then hold **−** and press **+**. The game also resets the forward direction when a level loads.
 
-If the view turns slowly while the console is still, calibrate the gyro drift:
+If the view turns slowly while you hold your head still, calibrate the gyro drift:
 
 1. Select **Calibrate gyro drift…** in **VR Settings**.
-2. Put the console on a flat surface.
-3. Start the calibration and keep the console still for three seconds.
+2. Put the console or the VR Kit down on a table. Any side can face up.
+3. Select **Start calibration** and do not touch the console for three seconds.
 4. Set the forward direction again before you fly.
+
+The calibration lasts until you exit the game.
 
 
 ## Build from source

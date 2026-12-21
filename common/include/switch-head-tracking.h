@@ -54,6 +54,8 @@ bool switch_head_tracking_horizon_hint();
 void switch_head_tracking_begin_calibration();
 switch_gyro_calibration_progress switch_head_tracking_poll_calibration();
 void switch_head_tracking_end_calibration();
+// With -debug, mark the start of a frame in the IMU research trace.
+void switch_head_tracking_trace_frame();
 
 }
 

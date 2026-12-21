@@ -2142,8 +2142,8 @@ struct vr_gyro_calibration_menu_items
 
 	vr_gyro_calibration_menu_items()
 	{
-		nm_set_item_text(m[prompt], "Set Switch or VR Kit on a flat surface.");
-		nm_set_item_text(m[instruction], "Start, then keep it still for 3 seconds.");
+		nm_set_item_text(m[prompt], "Put Switch or VR Kit down on a table.");
+		nm_set_item_text(m[instruction], "Start, then do not touch it for 3 seconds.");
 		nm_set_item_text(m[status], "");
 		nm_set_item_menu(m[action], "Start calibration");
 	}
@@ -2196,8 +2196,7 @@ struct vr_gyro_calibration_menu final : vr_gyro_calibration_menu_items, newmenu
 				nm_set_item_text(m[status], progress_text.data());
 				return;
 			case switch_gyro_calibration_phase::saved:
-				write_player_file();
-				nm_set_item_text(m[status], "Gyro calibration saved.");
+				nm_set_item_text(m[status], "Gyro calibrated until you exit.");
 				break;
 			case switch_gyro_calibration_phase::unavailable:
 				nm_set_item_text(m[status], "Console motion sensor unavailable.");
