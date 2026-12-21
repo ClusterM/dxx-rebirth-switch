@@ -1456,6 +1456,7 @@ void switch_vr_set_interface_center(const grs_canvas &view)
 
 void switch_vr_begin_frame()
 {
+	switch_head_tracking_trace_frame();
 	// The game sets these again when it draws the next frame.
 	vr.interface_rotation.reset();
 	vr.interface_center_x = vr.interface_center_y = .5f;
