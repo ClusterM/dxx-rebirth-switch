@@ -2212,10 +2212,10 @@ struct vr_gyro_calibration_menu final : vr_gyro_calibration_menu_items, newmenu
 
 struct vr_settings_menu_items
 {
-	enum { enabled, joycon, alignment, distortion, stereo, tracking, gyro, auto_center, console, count };
+	enum { enabled, joycon, alignment, distortion, stereo, tracking, gyro, auto_center, recline, console, count };
 	std::array<newmenu_item, count> m;
-	ntstring<NM_MAX_TEXT_LEN> auto_center_text;
-	std::array<char, 32> auto_center_label{};
+	ntstring<NM_MAX_TEXT_LEN> auto_center_text, recline_text;
+	std::array<char, 32> auto_center_label{}, recline_label{};
 
 	vr_settings_menu_items()
 	{
@@ -2230,7 +2230,17 @@ struct vr_settings_menu_items
 			(PlayerCfg.VRKitCalibration.head_tracking_auto_center + switch_vr_auto_center_step / 2) / switch_vr_auto_center_step,
 			0, switch_vr_slider_positions - 1, auto_center_text);
 		update_auto_center_label();
+		nm_set_item_slider(m[recline], recline_label.data(),
+			(PlayerCfg.VRKitCalibration.head_tracking_recline + switch_vr_max_recline + switch_vr_recline_step / 2) / switch_vr_recline_step,
+			0, switch_vr_slider_positions - 1, recline_text);
+		update_recline_label();
 		nm_set_item_text(m[console], switch_vr_detected_panel_label());
+	}
+
+	void update_recline_label()
+	{
+		const int angle = PlayerCfg.VRKitCalibration.head_tracking_recline;
+		snprintf(recline_label.data(), recline_label.size(), angle ? "Seat recline: %+d deg" : "Seat recline: %d deg", angle);
 	}
 
 	void update_auto_center_label()
@@ -2267,6 +2277,11 @@ struct vr_settings_menu final : vr_settings_menu_items, newmenu
 				{
 					PlayerCfg.VRKitCalibration.head_tracking_auto_center = m[auto_center].value * switch_vr_auto_center_step;
 					update_auto_center_label();
+				}
+				else if (static_cast<const d_change_event &>(event).citem == recline)
+				{
+					PlayerCfg.VRKitCalibration.head_tracking_recline = m[recline].value * switch_vr_recline_step - switch_vr_max_recline;
+					update_recline_label();
 				}
 				break;
 			}

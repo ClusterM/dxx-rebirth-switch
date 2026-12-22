@@ -348,6 +348,8 @@ The motion sensor drifts a little, so over time the forward direction can move a
 
 The setting is the turn speed in degrees per minute, from 0 to 400. The default, 100 degrees per minute, is less than 2 degrees per second. At this speed you barely notice the turn when you look around in flight. A higher value corrects drift faster, but the HUD follows your glance more. A lower value keeps the HUD steadier, but corrects drift slower. Select **off** to keep the forward direction fixed. You then reset it yourself with **−** and **+**.
 
+If you play leaning back in a chair, set **Seat recline** in **VR Settings** to the angle of the chair back. The view then looks straight ahead when your head is tilted back by that angle. A negative value works for leaning forward.
+
 If the view turns slowly while you hold your head still, calibrate the gyro drift:
 
 1. Select **Calibrate gyro drift…** in **VR Settings**.
