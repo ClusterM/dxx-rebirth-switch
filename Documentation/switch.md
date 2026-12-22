@@ -328,7 +328,7 @@ Open **Stereo depth…** and look with both eyes. To see the result in flight, o
 
 The screen has four settings:
 
-- **Stereo depth** sets the strength of the 3D effect. Start between 20% and 30%.
+- **Stereo depth** sets the strength of the 3D effect. The default is 50%.
 - **World scale** sets the field of view in flight. The lenses magnify the picture, so at 100% the world looks too large. A lower value widens the view.
 - **Interface size** sets the size of the interface.
 - **Interface dist.** sets the distance to the interface in game units. A standard mine cube is 20 units across. The distance changes the depth of the interface, not its size.
@@ -337,9 +337,16 @@ The screen has four settings:
 
 ### Head tracking
 
+> [!WARNING]
+> Descent supported VR headsets back in 1995, but head tracking was barely there. Head tracking in this port is very experimental, so use it with care. A game like Descent can make you motion sick even in a good modern VR headset, and the cardboard VR Kit is far from that. You can look all the way around, but if you are new to VR, keep head turns small unless you want to see your breakfast again.
+
 Turn on **Head tracking** in **VR Settings** to look around in flight. The game reads the motion sensor in the console. The HUD stays in front of the ship. Menus and briefings stay in place while you turn your head. While head tracking is on, the game ignores the tilt of attached Joy-Con.
 
 To set the forward direction, look toward the horizon. Then hold **−** and press **+**. The game also resets the forward direction when a level loads.
+
+The motion sensor drifts a little, so over time the forward direction can move away from the front of your head. **Auto-center** in **VR Settings** corrects this. It slowly turns the forward direction toward where you look. Most of the time you look ahead, so the forward direction stays in front of you.
+
+The setting is the turn speed in degrees per minute, from 0 to 400. The default, 100 degrees per minute, is less than 2 degrees per second. At this speed you barely notice the turn when you look around in flight. A higher value corrects drift faster, but the HUD follows your glance more. A lower value keeps the HUD steadier, but corrects drift slower. Select **off** to keep the forward direction fixed. You then reset it yourself with **−** and **+**.
 
 If the view turns slowly while you hold your head still, calibrate the gyro drift:
 

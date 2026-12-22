@@ -162,6 +162,7 @@ constexpr const char *weapon_wheel_button_keys[]{"weapon_wheel_button1", "weapon
 #define VR_KIT_WORLD_SCALE_TEXT "vr_kit_world_scale_percent"
 #define VR_KIT_HEAD_TRACKING_TEXT "vr_kit_head_tracking"
 #define VR_KIT_OFF_WITH_JOYCON_TEXT "vr_kit_off_with_attached_joycon"
+#define VR_KIT_AUTO_CENTER_TEXT "vr_kit_head_tracking_auto_center_deg_min"
 #define VR_KIT_INTERFACE_SIZE_TEXT "vr_kit_interface_size_percent"
 #define VR_KIT_INTERFACE_DISTANCE_TEXT "vr_kit_interface_distance"
 #endif
@@ -527,7 +528,8 @@ static void read_player_dxx(const char *filename)
 				const bool vr_world_scale = !strcmp(line, VR_KIT_WORLD_SCALE_TEXT);
 				const bool vr_interface_size = !strcmp(line, VR_KIT_INTERFACE_SIZE_TEXT);
 				const bool vr_interface_distance = !strcmp(line, VR_KIT_INTERFACE_DISTANCE_TEXT);
-				if (vr_lens_spacing || vr_lens_vertical || vr_depth || vr_panel || vr_distortion || vr_edge_distortion || vr_world_scale || vr_interface_size || vr_interface_distance)
+				const bool vr_auto_center = !strcmp(line, VR_KIT_AUTO_CENTER_TEXT);
+				if (vr_lens_spacing || vr_lens_vertical || vr_depth || vr_panel || vr_distortion || vr_edge_distortion || vr_world_scale || vr_interface_size || vr_interface_distance || vr_auto_center)
 				{
 					int parsed;
 					const auto end = value + strlen(value);
@@ -551,6 +553,8 @@ static void read_player_dxx(const char *filename)
 							calibration.world_scale_percent = parsed;
 						else if (vr_interface_size && std::cmp_greater_equal(parsed, switch_vr_min_interface_size) && std::cmp_less_equal(parsed, switch_vr_max_interface_size))
 							calibration.interface_size_percent = parsed;
+						else if (vr_auto_center && parsed >= 0 && std::cmp_less_equal(parsed, switch_vr_max_auto_center))
+							calibration.head_tracking_auto_center = parsed;
 						else if (vr_interface_distance)
 						{
 							// The distance in game units; 0 is infinity.
@@ -1024,6 +1028,7 @@ static int write_player_dxx(const char *filename)
 		PHYSFSX_printf(fout, VR_KIT_EDGE_DISTORTION_TEXT "=%d\n", calibration.edge_distortion);
 		PHYSFSX_printf(fout, VR_KIT_WORLD_SCALE_TEXT "=%u\n", static_cast<unsigned>(calibration.world_scale_percent));
 		PHYSFSX_printf(fout, VR_KIT_HEAD_TRACKING_TEXT "=%d\n", calibration.head_tracking);
+		PHYSFSX_printf(fout, VR_KIT_AUTO_CENTER_TEXT "=%u\n", static_cast<unsigned>(calibration.head_tracking_auto_center));
 		PHYSFSX_printf(fout, VR_KIT_OFF_WITH_JOYCON_TEXT "=%d\n", calibration.off_with_attached_joycon);
 		PHYSFSX_printf(fout, VR_KIT_INTERFACE_SIZE_TEXT "=%u\n", static_cast<unsigned>(calibration.interface_size_percent));
 		PHYSFSX_printf(fout, VR_KIT_INTERFACE_DISTANCE_TEXT "=%u\n",

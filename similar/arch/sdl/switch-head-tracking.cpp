@@ -363,6 +363,7 @@ struct sensor_session
 	float age{}, horizon{};
 
 	std::optional<float> reference_yaw;
+	std::optional<uint64_t> auto_center_at;
 	std::optional<vms_matrix> pose;
 };
 
@@ -533,6 +534,25 @@ void integrate(const HidSevenSixAxisSensorState &state, const orientation &firmw
 	sensor.firmware = firmware;
 }
 
+/* Turn the forward heading toward the view at a fixed slow rate. A player
+ * who mostly looks ahead then cancels a slow gyro drift without noticing.
+ */
+void auto_center()
+{
+	const auto last = std::exchange(sensor.auto_center_at, sensor.timestamp);
+	const unsigned speed = ::PlayerCfg.VRKitCalibration.head_tracking_auto_center;
+	if (!speed || calibration_start || !last || sensor.timestamp <= *last || !sensor.attitude || !sensor.reference_yaw)
+		return;
+	const auto view = heading(*sensor.attitude);
+	if (view.horizontal < minimum_horizontal_view)
+		return;
+	// Weighted by how level the view is: the heading of a steep view is unsteady.
+	constexpr float rad_per_degree_minute = pi / (180 * 60);
+	const auto step = speed * rad_per_degree_minute * std::min((sensor.timestamp - *last) * 1e-9f, .1f) * view.horizontal;
+	const auto offset = std::remainder(view.angle - *sensor.reference_yaw, 2 * pi);
+	sensor.reference_yaw = std::remainder(*sensor.reference_yaw + std::clamp(offset, -step, step), 2 * pi);
+}
+
 void update_camera_pose(const orientation &current, const orientation &shown)
 {
 	if (!sensor.reference_yaw)
@@ -669,6 +689,8 @@ std::optional<orientation> poll_sensor(const uint64_t now, const char caller)
 	}
 	if (!sensor.attitude)
 		return std::nullopt;
+	if (fresh)
+		auto_center();
 
 	// Predict the pose for when the frame reaches the eye: the age of the
 	// newest sample, the display latency, and for a frame drawn now, the
