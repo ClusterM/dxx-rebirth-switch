@@ -60,6 +60,9 @@ static_assert(switch_vr_interface_distances[switch_vr_default_interface_distance
 // Head tracking auto-centering speed slider, degrees per minute; 0 is off.
 inline constexpr unsigned switch_vr_auto_center_step = 20;
 inline constexpr unsigned switch_vr_max_auto_center = switch_vr_auto_center_step * (switch_vr_slider_positions - 1);
+// Head tracking seat recline slider, degrees; positive leans back.
+inline constexpr int switch_vr_recline_step = 5;
+inline constexpr int switch_vr_max_recline = switch_vr_recline_step * (switch_vr_slider_positions - 1) / 2;
 
 // Keep the radial map increasing throughout the lens. For k2 < 0 its
 // derivative is smallest at one endpoint. For k2 >= 0 the k1 limit suffices.
@@ -94,6 +97,8 @@ struct switch_vr_calibration
 	bool head_tracking{};
 	// How fast the forward heading turns toward the view, degrees per minute.
 	uint16_t head_tracking_auto_center{100};
+	// Seat recline in degrees, positive leaning back: subtracted from the head pitch.
+	int8_t head_tracking_recline{};
 	// Treat an attached Joy-Con as playing without the goggles.
 	bool off_with_attached_joycon{};
 	uint8_t interface_size_percent{100};
