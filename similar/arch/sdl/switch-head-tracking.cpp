@@ -132,6 +132,13 @@ orientation yaw_rotation(const float angle)
 	return {0, 0, std::sin(half), std::cos(half)};
 }
 
+// A turn about the level frame's X axis, which points right of the heading.
+orientation pitch_rotation(const float angle)
+{
+	const auto half = angle * .5f;
+	return {std::sin(half), 0, 0, std::cos(half)};
+}
+
 struct view_heading
 {
 	float angle, horizontal;
@@ -567,7 +574,10 @@ void update_camera_pose(const orientation &current, const orientation &shown)
 	// The raw test can show tilt before a heading is available.
 	constexpr float half_sqrt_two = std::numbers::sqrt2_v<float> / 2;
 	constexpr orientation from_world{-half_sqrt_two, 0, 0, half_sqrt_two};
-	sensor.pose = camera_rotation(from_world * yaw_rotation(-sensor.reference_yaw.value_or(0.f)) * shown);
+	// A reclined seat tilts the forward view up by the recline angle.
+	constexpr float rad_per_degree = pi / 180;
+	const auto recline = ::PlayerCfg.VRKitCalibration.head_tracking_recline * rad_per_degree;
+	sensor.pose = camera_rotation(from_world * pitch_rotation(-recline) * yaw_rotation(-sensor.reference_yaw.value_or(0.f)) * shown);
 }
 
 /* Read every buffered sample newer than the last one and update the pose.
