@@ -5,7 +5,17 @@ __________/ DXX-Rebirth /
 
 ## -1. Nintendo Switch:
 
-This is a fork of DXX-Rebirth with Nintendo Switch support. For installation, controls, and other Switch-specific documentation, see [Documentation/switch.md](Documentation/switch.md).
+Yes, it's yet another AI-assisted port of Descent and Descent II to the Nintendo Switch (based on [DXX-Rebirth](https://github.com/dxx-rebirth/dxx-rebirth)). Unlike the others, this one comes with:
+
+- controls that feel right, with sensible default bindings and motion controls (yes, you can bank the ship just by tilting the controller!);
+- weapon wheels for both sticks and the touchscreen;
+- HD Rumble for hits, homing locks and exploding mines;
+- the Switch on-screen keyboard for text input;
+- cross-platform multiplayer;
+- MIDI music, the Jukebox, and CD soundtrack add-ons;
+- and, because why not, stereoscopic 3D with head tracking for the Nintendo Labo VR Kit.
+
+For installation, controls, and everything else Switch-specific, see [Documentation/switch.md](Documentation/switch.md).
 
 ## 0. Introduction:
 

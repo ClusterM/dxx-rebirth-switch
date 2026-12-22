@@ -13,6 +13,7 @@ on:
   push:
     tags:
       - "v*.*"
+      - "switch-v*"
 
 jobs:
   package:
@@ -40,6 +41,6 @@ jobs:
         uses: softprops/action-gh-release@9d7c94cfd0a1f3ed45544c887983e9fa900f0564
         with:
           tag_name: ${{ inputs.tag_name || github.ref_name }}
-          prerelease: ${{ inputs.prerelease || contains(github.ref_name, '-') }}
+          prerelease: ${{ inputs.prerelease || (startsWith(github.ref_name, 'switch-v') && contains(github.ref_name, '-beta')) || (!startsWith(github.ref_name, 'switch-v') && contains(github.ref_name, '-')) }}
           generate_release_notes: true
           files: '*.zip'
