@@ -825,6 +825,13 @@ void g3_draw_sphere(grs_canvas &canvas, const g3_draw_sphere_point &pnt, fix rad
 		color_array[i+2] = color_b;
 		color_array[i+3] = 1.0;
 	}
+#ifdef __SWITCH__
+	/* Rotated points carry Matrix_scale, which in an eye view includes the
+	 * world scale and is the same in x and y, so the radius needs it too.
+	 */
+	if (switch_vr_world_view())
+		rad = fixmul(rad, Matrix_scale.x);
+#endif
 	OGL_DISABLE(TEXTURE_2D);
 	glDisable(GL_CULL_FACE);
 	glPushMatrix();
