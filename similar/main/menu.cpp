@@ -2212,8 +2212,10 @@ struct vr_gyro_calibration_menu final : vr_gyro_calibration_menu_items, newmenu
 
 struct vr_settings_menu_items
 {
-	enum { enabled, joycon, alignment, distortion, stereo, tracking, gyro, console, count };
+	enum { enabled, joycon, alignment, distortion, stereo, tracking, gyro, auto_center, console, count };
 	std::array<newmenu_item, count> m;
+	ntstring<NM_MAX_TEXT_LEN> auto_center_text;
+	std::array<char, 32> auto_center_label{};
 
 	vr_settings_menu_items()
 	{
@@ -2224,7 +2226,20 @@ struct vr_settings_menu_items
 		nm_set_item_menu(m[stereo], "Stereo depth...");
 		nm_set_item_checkbox(m[tracking], "Head tracking", PlayerCfg.VRKitCalibration.head_tracking);
 		nm_set_item_menu(m[gyro], "Calibrate gyro drift...");
+		nm_set_item_slider(m[auto_center], auto_center_label.data(),
+			(PlayerCfg.VRKitCalibration.head_tracking_auto_center + switch_vr_auto_center_step / 2) / switch_vr_auto_center_step,
+			0, switch_vr_slider_positions - 1, auto_center_text);
+		update_auto_center_label();
 		nm_set_item_text(m[console], switch_vr_detected_panel_label());
+	}
+
+	void update_auto_center_label()
+	{
+		const unsigned speed = PlayerCfg.VRKitCalibration.head_tracking_auto_center;
+		if (speed)
+			snprintf(auto_center_label.data(), auto_center_label.size(), "Auto-center: %u deg/min", speed);
+		else
+			snprintf(auto_center_label.data(), auto_center_label.size(), "Auto-center: off");
 	}
 };
 
@@ -2248,6 +2263,11 @@ struct vr_settings_menu final : vr_settings_menu_items, newmenu
 					PlayerCfg.VRKitCalibration.off_with_attached_joycon = m[joycon].value != 0;
 				else if (static_cast<const d_change_event &>(event).citem == tracking)
 					PlayerCfg.VRKitCalibration.head_tracking = m[tracking].value != 0;
+				else if (static_cast<const d_change_event &>(event).citem == auto_center)
+				{
+					PlayerCfg.VRKitCalibration.head_tracking_auto_center = m[auto_center].value * switch_vr_auto_center_step;
+					update_auto_center_label();
+				}
 				break;
 			}
 			case event_type::newmenu_selected:
