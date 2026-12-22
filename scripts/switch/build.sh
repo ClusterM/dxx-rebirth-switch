@@ -34,7 +34,7 @@ nro_version="$port_version"
 menu_port_version="$port_version"
 fork_point=
 if git rev-parse --git-dir >/dev/null 2>&1; then
-    if ! git describe --exact-match --match "switch-v$port_version" HEAD >/dev/null 2>&1; then
+    if ! git tag --points-at HEAD 2>/dev/null | grep -qxF "switch-v$port_version"; then
         nro_version="$port_version-dev"
         menu_port_version="$port_version-$(git rev-parse --short=7 HEAD)"
         git diff --quiet HEAD 2>/dev/null || menu_port_version+='*'

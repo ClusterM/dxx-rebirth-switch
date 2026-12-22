@@ -36,6 +36,15 @@ class StagingTest(unittest.TestCase):
         self.assertEqual(pilot.read_text(), "pilot")
         self.assertEqual((installed / "descent.pig").read_text(), "Descent.PIG")
 
+    def test_demos_from_any_subdirectory(self):
+        (self.d1 / "DESCENT.DEM").write_text("top")
+        (self.d1 / "DEMOS").mkdir()
+        (self.d1 / "DEMOS/Level18.Dem").write_text("nested")
+        self.assertEqual(self.stage().returncode, 0)
+        demos = self.sd / "switch/dxx-rebirth-data/d1/saves/demos"
+        self.assertEqual({p.name: p.read_text() for p in demos.iterdir()},
+                         {"descent.dem": "top", "level18.dem": "nested"})
+
     def test_incomplete_second_game(self):
         result = self.stage("--d2", self.d1)
         self.assertNotEqual(result.returncode, 0)

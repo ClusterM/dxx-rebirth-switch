@@ -18,10 +18,12 @@ on:
 jobs:
   package:
     name: Package All
+    if: ${{ !startsWith(inputs.tag_name || github.ref_name, 'switch-v') }}
     uses: ./.github/workflows/ci.yml
 
   release:
     name: Create Release
+    if: ${{ !startsWith(inputs.tag_name || github.ref_name, 'switch-v') }}
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -41,6 +43,66 @@ jobs:
         uses: softprops/action-gh-release@9d7c94cfd0a1f3ed45544c887983e9fa900f0564
         with:
           tag_name: ${{ inputs.tag_name || github.ref_name }}
-          prerelease: ${{ inputs.prerelease || (startsWith(github.ref_name, 'switch-v') && contains(github.ref_name, '-beta')) || (!startsWith(github.ref_name, 'switch-v') && contains(github.ref_name, '-')) }}
+          prerelease: ${{ inputs.prerelease || contains(github.ref_name, '-') }}
           generate_release_notes: true
           files: '*.zip'
+
+  # A switch-v<version> tag releases only the Switch port.
+  check-switch-version:
+    name: Check Switch Version
+    if: ${{ startsWith(inputs.tag_name || github.ref_name, 'switch-v') }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Compare the tag with scripts/switch/VERSION
+        env:
+          TAG: ${{ inputs.tag_name || github.ref_name }}
+        run: |
+          version="$(tr -d '[:space:]' < scripts/switch/VERSION)"
+          if [[ "$TAG" != "switch-v$version" ]]; then
+            echo "::error::Tag $TAG does not match scripts/switch/VERSION ($version); expected switch-v$version."
+            exit 1
+          fi
+
+  package-switch:
+    name: Package Switch
+    needs:
+      - check-switch-version
+    uses: ./.github/workflows/package-switch.yml
+    with:
+      publish_artifacts: true
+
+  release-switch:
+    name: Create Switch Release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    needs:
+      - package-switch
+    env:
+      TAG: ${{ inputs.tag_name || github.ref_name }}
+    steps:
+      - name: Download the Switch package
+        uses: actions/download-artifact@v4
+        with:
+          name: DXX-Rebirth-Switch
+          path: DXX-Rebirth-Switch
+
+      - name: Compress the Switch package
+        run: (cd DXX-Rebirth-Switch && zip -r "../DXX-Rebirth-Switch-${TAG#switch-}.zip" .)
+
+      - name: Create Release
+        uses: softprops/action-gh-release@9d7c94cfd0a1f3ed45544c887983e9fa900f0564
+        with:
+          tag_name: ${{ env.TAG }}
+          # Publish by hand after checking the notes.
+          draft: true
+          prerelease: ${{ inputs.prerelease || contains(env.TAG, '-beta') }}
+          generate_release_notes: true
+          files: DXX-Rebirth-Switch-*.zip
