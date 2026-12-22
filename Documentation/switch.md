@@ -1,20 +1,20 @@
-# DXX-Rebirth for Nintendo Switch
+# DXX-Rebirth for Nintendo Switch (by Cluster)
 
 ## Features
 
-- **Graphics.** The game renders with OpenGL ES 1.1. It supports colored dynamic lighting, texture filtering, transparency effects, and 4× multisampling.
-- **Display resolution.** The game uses the resolution that the system selects, and it follows docking and undocking during play.
-- **MIDI music.** Both games play their MIDI soundtracks through TiMidity with the included FreePats instrument bank. A music pack can replace the soundtrack.
-- **Jukebox.** Jukebox plays your own tracks from a folder or an M3U playlist anywhere on the SD card.
-- **Switch on-screen keyboard.** Press **+** on a text field to type with the Switch on-screen keyboard.
-- **Controllers.** You can play in handheld mode, with a pair of Joy-Con, with a Pro Controller, or with a USB keyboard and mouse. Each pilot has its own controller layout.
-- **Tilt controls.** You can bind the tilt of the console or the controller to flight controls.
+- **Graphics.** The game supports colored dynamic lighting, texture filtering, transparency effects, and 4× multisampling.
+- **Display resolution.** The game uses the resolution that the system selects and follows docking and undocking.
+- **Controllers.** Play in handheld mode, with a pair of Joy-Con, with a Pro Controller, or with a USB keyboard and mouse. To switch controllers during play, connect another one and select it in the system controller screen. Each pilot has its own layout.
+- **No keyboard needed.** Functions that use fixed keyboard keys on a PC, such as the Jukebox, demo recording, markers, and Guide-Bot commands, have controller buttons or entries in the [game menu](#game-menu).
+- **Tilt controls.** Bind the tilt of the console or the controller to flight controls. You can even bank the ship just by tilting the controller!
 - **HD Rumble.** By default, the controller vibrates when you take damage, when your ship explodes, and when a homing missile locks on.
-- **Nintendo Labo VR Kit.** Both games support stereoscopic 3D through the VR Kit lenses in handheld mode.
-- **Weapon wheels.** You select weapons with the two sticks or by touch.
-- **Multiplayer.** You can host or join UDP games with other Switch consoles and with DXX-Rebirth on other platforms.
-- **Add-ons.** You can install music packs, high-resolution menus, movies, and add-on missions.
-
+- **On-screen keyboard.** Press **+** on a text field to type with the Switch on-screen keyboard.
+- **MIDI music.** Both games play their MIDI soundtracks with the included instrument bank.
+- **Jukebox.** Jukebox plays your own tracks from the SD card. You can browse the SD card and pick folders, playlists, or single files right from the game.
+- **Weapon wheels.** Pick a weapon with either stick or by touch.
+- **Cross-platform multiplayer.** Play with other Switch consoles and with DXX-Rebirth on other platforms.
+- **Add-ons.** Install music packs, CD soundtracks, high-resolution menus, movies, and add-on missions.
+- **Nintendo Labo VR Kit.** Play in stereoscopic 3D through the VR Kit lenses. Head tracking works too: turn your head to look around.
 
 ## Install and play
 

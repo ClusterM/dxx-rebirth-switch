@@ -4055,6 +4055,7 @@ class DXXCommon(LazyObjectConstructor):
 					('PKG_CONFIG', getenv('PKG_CONFIG'), 'PKG_CONFIG to run (Linux only)'),
 					('RC', getenv('RC'), 'Windows resource compiler command'),
 					('extra_version', None, 'text to append to version, such as VCS identity'),
+					('switch_nro_version', None, 'Homebrew Menu version of the Switch NROs (default: the DXX-Rebirth version)'),
 					('ccache', None, 'path to ccache'),
 					('compilation_database', None, None),
 					('distcc', None, 'path to distcc'),
@@ -5683,9 +5684,11 @@ class DXXProgram(DXXCommon):
 					[[imagemagick, '$SOURCE', '-background', 'black', '-alpha', 'remove', '-alpha', 'off',
 						'-resize', '256x256', '-gravity', 'center', '-extent', '256x256', '-colorspace', 'sRGB',
 						'-interlace', 'none', '-strip', '-quality', '92', '$TARGET']])
-				version = f'{self.VERSION_MAJOR}.{self.VERSION_MINOR}.{self.VERSION_MICRO}'
+				version = user_settings.switch_nro_version or f'{self.VERSION_MAJOR}.{self.VERSION_MINOR}.{self.VERSION_MICRO}'
+				if len(version) > 15:
+					raise SCons.Errors.UserError(f'switch_nro_version {version!r} is longer than the 15 characters a NACP holds.')
 				nacp = env.Command(self.builddir.File(f'{self.target}.nacp'), [],
-					[['nacptool', '--create', self.PROGRAM_NAME, 'DXX-Rebirth', version, '$TARGET']])
+					[['nacptool', '--create', f'{self.PROGRAM_NAME} (by Cluster)', 'DXX-Rebirth / Cluster', version, '$TARGET']])
 				env.Command(self.builddir.File(f'{self.target}.nro'), [*exe_target, *nacp, *icon],
 					[['elf2nro', '${SOURCES[0]}', '$TARGET', '--nacp=${SOURCES[1]}', '--icon=${SOURCES[2]}']])
 			ToolchainInformation.show_partial_environ(env, user_settings, SCons.Script.Main.progress_display, self.program_message_prefix, append_newline='')
