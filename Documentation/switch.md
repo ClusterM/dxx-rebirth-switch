@@ -27,7 +27,7 @@ You provide the game data. The [game data file list](../INSTALL.markdown) shows 
 5. Hold **R** while you start any game on the console. Homebrew Menu opens in application mode, which gives the game all of its memory.
 6. Start **d1x-rebirth** for Descent or **d2x-rebirth** for Descent II.
 
-Each game keeps pilots, saved games, settings, and demos in the `saves/` directory of its data folder. To install music packs, graphics, or add-on missions, see [Add-ons](#add-ons).
+Each game keeps pilots, saved games, settings, and demos in the `saves/` directory of its data folder. To watch other demos, copy their `.dem` files to `saves/demos/`. To install music packs, graphics, or add-on missions, see [Add-ons](#add-ons).
 
 
 ## Controls

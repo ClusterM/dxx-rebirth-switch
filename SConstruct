@@ -5688,7 +5688,7 @@ class DXXProgram(DXXCommon):
 				if len(version) > 15:
 					raise SCons.Errors.UserError(f'switch_nro_version {version!r} is longer than the 15 characters a NACP holds.')
 				nacp = env.Command(self.builddir.File(f'{self.target}.nacp'), [],
-					[['nacptool', '--create', f'{self.PROGRAM_NAME} (by Cluster)', 'DXX-Rebirth / Cluster', version, '$TARGET']])
+					[['nacptool', '--create', f'{self.PROGRAM_NAME}', 'DXX-Rebirth/Cluster', version, '$TARGET']])
 				env.Command(self.builddir.File(f'{self.target}.nro'), [*exe_target, *nacp, *icon],
 					[['elf2nro', '${SOURCES[0]}', '$TARGET', '--nacp=${SOURCES[1]}', '--icon=${SOURCES[2]}']])
 			ToolchainInformation.show_partial_environ(env, user_settings, SCons.Script.Main.progress_display, self.program_message_prefix, append_newline='')
