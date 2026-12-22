@@ -55,6 +55,11 @@ inline constexpr std::array<uint8_t, switch_vr_slider_positions> switch_vr_inter
 	30, 40, 50, 60, 70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130, 135, 140, 145, 150,
 }};
 inline constexpr uint8_t switch_vr_interface_distance_infinite = switch_vr_interface_distances.size();
+inline constexpr uint8_t switch_vr_default_interface_distance_step = 7;
+static_assert(switch_vr_interface_distances[switch_vr_default_interface_distance_step] == 10);
+// Head tracking auto-centering speed slider, degrees per minute; 0 is off.
+inline constexpr unsigned switch_vr_auto_center_step = 20;
+inline constexpr unsigned switch_vr_max_auto_center = switch_vr_auto_center_step * (switch_vr_slider_positions - 1);
 
 // Keep the radial map increasing throughout the lens. For k2 < 0 its
 // derivative is smallest at one endpoint. For k2 >= 0 the k1 limit suffices.
@@ -81,16 +86,18 @@ struct switch_vr_calibration
 {
 	uint16_t lens_spacing_px{}; // Zero uses the panel's default.
 	int8_t lens_vertical_offset_px{}; // Lens centre below (+) or above (-) the screen centre, px at 720p.
-	uint8_t depth_percent{25};
+	uint8_t depth_percent{50};
 	switch_vr_panel_profile panel{switch_vr_panel_profile::automatic};
 	int8_t distortion{switch_vr_default_distortion}; // Radial k1 times 100.
 	int8_t edge_distortion{switch_vr_default_edge_distortion}; // Radial k2 times 100.
 	uint8_t world_scale_percent{50};
 	bool head_tracking{};
+	// How fast the forward heading turns toward the view, degrees per minute.
+	uint16_t head_tracking_auto_center{100};
 	// Treat an attached Joy-Con as playing without the goggles.
 	bool off_with_attached_joycon{};
 	uint8_t interface_size_percent{100};
-	uint8_t interface_distance_step{switch_vr_interface_distance_infinite};
+	uint8_t interface_distance_step{switch_vr_default_interface_distance_step};
 	bool operator==(const switch_vr_calibration &) const = default;
 };
 
