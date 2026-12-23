@@ -17,6 +17,24 @@ Yes, it's yet another AI-assisted port of Descent and Descent II to the Nintendo
 
 For installation, controls, and everything else Switch-specific, see [Documentation/switch.md](Documentation/switch.md).
 
+### Screenshots
+
+<img width="853" height="480" alt="image" src="https://github.com/user-attachments/assets/35fab5dd-4e60-4e0a-81a6-1c72e6620089" />
+
+<img width="853" height="480" alt="image" src="https://github.com/user-attachments/assets/ede6b0ee-f598-402c-a31d-58fa073f6f75" />
+
+<img width="853" height="480" alt="image" src="https://github.com/user-attachments/assets/81313f26-3a5c-45c9-bd19-a495b4adea1e" />
+
+<img width="853" height="480" alt="image" src="https://github.com/user-attachments/assets/0b6494d7-bb5c-4f2f-89c5-3382072f93dc" />
+
+<img width="853" height="480" alt="image" src="https://github.com/user-attachments/assets/2b075045-2bca-4634-9237-e76053b00e92" />
+
+<img width="853" height="480" alt="image" src="https://github.com/user-attachments/assets/06bf8c5e-6a56-4391-b3d3-ee461b8a81d0" />
+
+<img width="853" height="480" alt="image" src="https://github.com/user-attachments/assets/b5e039aa-de65-4ede-96a5-05128dd07984" />
+
+<img width="853" height="480" alt="image" src="https://github.com/user-attachments/assets/f3d23d2f-d2b9-4d13-8b0a-22111de2f0e5" />
+
 ## 0. Introduction:
 
 DXX-Rebirth is based on the late D1X and D2X source ports (which, in turn, were based on the original Descent source and LDescent). The Rebirth Team has spent a lot of time working to improve the source code by fixing old bugs and adding some improvements, while always staying true to our philosophy: Keep it Descent!
