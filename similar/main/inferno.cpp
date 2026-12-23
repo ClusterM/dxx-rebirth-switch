@@ -53,6 +53,10 @@ char copyright[] = "DESCENT II  COPYRIGHT (C) 1994-1996 PARALLAX SOFTWARE CORPOR
 #include <unistd.h>
 extern "C" {
 #include <switch/result.h>
+#include <switch/runtime/devices/console.h>
+#include <switch/runtime/pad.h>
+#include <switch/services/applet.h>
+#include <switch/services/hid.h>
 #include <switch/services/nifm.h>
 #include <switch/services/ssl.h>
 #include <switch/runtime/devices/socket.h>
@@ -128,6 +132,37 @@ extern "C" {
 #endif
 #if DXX_USE_SDLMIXER
 #include <SDL_mixer.h>
+#endif
+
+#ifdef __SWITCH__
+namespace {
+
+/* Show a startup problem in the libnx text console, before SDL owns the
+ * screen, and wait for a button so the player can read it.
+ */
+void switch_show_startup_error(const char *const text)
+{
+	consoleInit(nullptr);
+	// SDL has not started HID yet. The service is reference counted.
+	const bool hid = R_SUCCEEDED(hidInitialize());
+	padConfigureInput(8, HidNpadStyleSet_NpadStandard);
+	PadState pad;
+	padInitializeAny(&pad);
+	printf("\n\n\n%s\n\n\n\n    Press any button to exit.\n", text);
+	consoleUpdate(nullptr);
+	while (appletMainLoop())
+	{
+		padUpdate(&pad);
+		if (padGetButtonsDown(&pad))
+			break;
+		consoleUpdate(nullptr);
+	}
+	if (hid)
+		hidExit();
+	consoleExit(nullptr);
+}
+
+}
 #endif
 
 namespace dsx {
@@ -529,7 +564,24 @@ static int main(int argc, char *argv[])
 		"\tIn a subdirectory called 'data'\n"	\
 		DXX_HOGFILE_APPLICATION_BUNDLE	\
 		"Or use the -hogdir option to specify an alternate location."
+#ifdef __SWITCH__
+		switch_show_startup_error(
+#if DXX_BUILD_DESCENT == 1
+			"    Descent game files are missing.\n\n\n"
+			"    Copy descent.hog and descent.pig to\n\n"
+			"        sdmc:/switch/dxx-rebirth-data/d1/\n\n\n"
+			"    PUT-DESCENT-1-FILES-HERE.txt in that folder lists the files."
+#else
+			"    Descent II game files are missing.\n\n\n"
+			"    Copy descent2.hog and the other Descent II files to\n\n"
+			"        sdmc:/switch/dxx-rebirth-data/d2/\n\n\n"
+			"    PUT-DESCENT-2-FILES-HERE.txt in that folder lists the files."
+#endif
+		);
+		return 1;
+#else
 		UserError_puts(DXX_MISSING_HOGFILE_ERROR_TEXT);
+#endif
 	}
 
 #if DXX_BUILD_DESCENT == 1
@@ -870,6 +922,18 @@ int main(int argc, char *argv[])
 	{
 		argc = 1;
 		argv = fallback_args;
+	}
+	// A library applet gets too little memory for the game.
+	if (const auto type = appletGetAppletType(); type != AppletType_Application && type != AppletType_SystemApplication)
+	{
+		switch_show_startup_error(
+			"    DXX-Rebirth cannot run in applet mode:\n\n"
+			"    it needs the memory of a full application.\n\n\n"
+			"    1. Press HOME.\n\n"
+			"    2. Hold R and start any game.\n\n"
+			"       Keep holding R until Homebrew Menu opens.\n\n"
+			"    3. Start d" DXX_STRINGIZE(DXX_BUILD_DESCENT) "x-rebirth again.");
+		return 1;
 	}
 #endif
 	mem_init();
