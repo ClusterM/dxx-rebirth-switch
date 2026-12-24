@@ -2072,6 +2072,10 @@ static void select_escort_menu_goal(d_unique_buddy_state &buddy_state, const int
 {
 	buddy_state.Looking_for_marker = marker;
 	buddy_state.Last_buddy_key = -1;
+	/* KEY_0 leaves Escort_special_goal alone: the upstream menu clears it
+	 * when it opens, but this menu keeps it to mark the active command.
+	 */
+	buddy_state.Escort_special_goal = ESCORT_GOAL_UNSPECIFIED;
 	set_escort_special_goal(buddy_state, key);
 	buddy_state.Last_buddy_key = -1;
 }
