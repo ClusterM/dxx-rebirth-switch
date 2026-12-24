@@ -1203,6 +1203,9 @@ void switch_vr_draw_distortion_grid()
 			glClear(GL_COLOR_BUFFER_BIT);
 			draw();
 		}
+		// The game and the menus below this one are on the interface panel.
+		if (vr.ui.ready)
+			clear_ui_panel();
 		apply_view();
 	}
 	else
