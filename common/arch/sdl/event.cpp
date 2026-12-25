@@ -179,6 +179,20 @@ window_event_result event_poll()
 	return state.highest_result;
 }
 
+#ifdef __SWITCH__
+/* In VR the screen faces the lenses, and the face or the headset presses
+ * it by accident, so touch input is dropped.
+ */
+static bool switch_touch_ignored()
+{
+#if DXX_USE_OGL
+	return switch_vr_active();
+#else
+	return false;
+#endif
+}
+#endif
+
 void event_poll_state::process_event_batch(const std::ranges::subrange<const SDL_Event *> events)
 {
 	for (auto &&event : events)
@@ -202,7 +216,7 @@ void event_poll_state::process_event_batch(const std::ranges::subrange<const SDL
 			case SDL_MOUSEBUTTONDOWN:
 			case SDL_MOUSEBUTTONUP:
 #ifdef __SWITCH__
-				if (capture_game_touch && event.button.which == SDL_TOUCH_MOUSEID)
+				if ((capture_game_touch || switch_touch_ignored()) && event.button.which == SDL_TOUCH_MOUSEID)
 					continue;
 #endif
 				if (CGameArg.CtlNoMouse)
@@ -211,7 +225,7 @@ void event_poll_state::process_event_batch(const std::ranges::subrange<const SDL
 				break;
 			case SDL_MOUSEMOTION:
 #ifdef __SWITCH__
-				if (capture_game_touch && event.motion.which == SDL_TOUCH_MOUSEID)
+				if ((capture_game_touch || switch_touch_ignored()) && event.motion.which == SDL_TOUCH_MOUSEID)
 					continue;
 #endif
 				if (CGameArg.CtlNoMouse)
@@ -223,7 +237,7 @@ void event_poll_state::process_event_batch(const std::ranges::subrange<const SDL
 			case SDL_FINGERMOTION:
 			case SDL_FINGERUP:
 			{
-				if (!capture_game_touch || event.tfinger.touchId == SDL_MOUSE_TOUCHID)
+				if (!capture_game_touch || event.tfinger.touchId == SDL_MOUSE_TOUCHID || switch_touch_ignored())
 					continue;
 				const auto type = event.type == SDL_FINGERDOWN ? event_type::touch_down
 					: event.type == SDL_FINGERUP ? event_type::touch_up : event_type::touch_moved;
