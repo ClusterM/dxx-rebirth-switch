@@ -330,7 +330,7 @@ Open **Stereo depth…** and look with both eyes. To see the result in flight, o
 The screen has four settings:
 
 - **Stereo depth** sets the strength of the 3D effect. The default is 50%.
-- **World scale** sets the field of view in flight. The lenses magnify the picture, so at 100% the world looks too large. A lower value widens the view.
+- **World scale** sets the field of view in flight. The lenses magnify the picture, so at full scale the world looks too large. A lower value widens the view. The default is 50%.
 - **Interface size** sets the size of the interface.
 - **Interface dist.** sets the distance to the interface in game units. A standard mine cube is 20 units across. The distance changes the depth of the interface, not its size.
 
@@ -347,9 +347,9 @@ To set the forward direction, look toward the horizon. Then hold **−** and pre
 
 The motion sensor drifts a little, so over time the forward direction can move away from the front of your head. **Auto-center** in **VR Settings** corrects this. It slowly turns the forward direction toward where you look. Most of the time you look ahead, so the forward direction stays in front of you.
 
-The setting is the turn speed in degrees per minute, from 0 to 400. The default, 100 degrees per minute, is less than 2 degrees per second. At this speed you barely notice the turn when you look around in flight. A higher value corrects drift faster, but the HUD follows your glance more. A lower value keeps the HUD steadier, but corrects drift slower. Select **off** to keep the forward direction fixed. You then reset it yourself with **−** and **+**.
+The setting is the turn speed in degrees per minute, from 0 to 400. It is off by default. At 100 degrees per minute, less than 2 degrees per second, you barely notice the turn when you look around in flight. A higher value corrects drift faster, but the HUD follows your glance more. A lower value keeps the HUD steadier, but corrects drift slower. Select **off** to keep the forward direction fixed. You then reset it yourself with **−** and **+**.
 
-If you play leaning back in a chair, set **Seat recline** in **VR Settings** to the angle of the chair back. The view then looks straight ahead when your head is tilted back by that angle. A negative value works for leaning forward.
+If you play leaning back in a chair, set **Seat recline** in **VR Settings** to the angle of the chair back. The view then looks straight ahead when your head is tilted back by that angle.
 
 If the view turns slowly while you hold your head still, calibrate the gyro drift:
 

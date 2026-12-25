@@ -28,8 +28,8 @@ inline constexpr int switch_vr_default_distortion = 7;
 inline constexpr int switch_vr_default_edge_distortion = 30;
 inline constexpr int switch_vr_min_edge_distortion = -40;
 inline constexpr int switch_vr_max_edge_distortion = 60;
-inline constexpr unsigned switch_vr_min_world_scale = 1;
-inline constexpr unsigned switch_vr_max_world_scale = 150;
+inline constexpr unsigned switch_vr_min_world_scale = 40;
+inline constexpr unsigned switch_vr_max_world_scale = 60;
 /* All 2D is drawn on one 16:9 interface panel. At 100% the panel covers
  * the same part of each eye as the interface did before the panel existed.
  */
@@ -49,7 +49,7 @@ inline constexpr std::array<uint8_t, switch_vr_slider_positions> switch_vr_depth
 	0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100,
 }};
 inline constexpr std::array<uint8_t, switch_vr_slider_positions> switch_vr_world_scale_values{{
-	1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150,
+	40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60,
 }};
 inline constexpr std::array<uint8_t, switch_vr_slider_positions> switch_vr_interface_size_values{{
 	30, 40, 50, 60, 70, 75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130, 135, 140, 145, 150,
@@ -60,9 +60,11 @@ static_assert(switch_vr_interface_distances[switch_vr_default_interface_distance
 // Head tracking auto-centering speed slider, degrees per minute; 0 is off.
 inline constexpr unsigned switch_vr_auto_center_step = 20;
 inline constexpr unsigned switch_vr_max_auto_center = switch_vr_auto_center_step * (switch_vr_slider_positions - 1);
-// Head tracking seat recline slider, degrees; positive leans back.
-inline constexpr int switch_vr_recline_step = 5;
-inline constexpr int switch_vr_max_recline = switch_vr_recline_step * (switch_vr_slider_positions - 1) / 2;
+// Head tracking seat recline slider, degrees of leaning back.
+inline constexpr std::array<uint8_t, switch_vr_slider_positions> switch_vr_recline_values{{
+	0, 2, 4, 6, 8, 10, 12, 14, 16, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75,
+}};
+inline constexpr int switch_vr_max_recline = switch_vr_recline_values.back();
 
 // Keep the radial map increasing throughout the lens. For k2 < 0 its
 // derivative is smallest at one endpoint. For k2 >= 0 the k1 limit suffices.
@@ -96,8 +98,8 @@ struct switch_vr_calibration
 	uint8_t world_scale_percent{50};
 	bool head_tracking{};
 	// How fast the forward heading turns toward the view, degrees per minute.
-	uint16_t head_tracking_auto_center{100};
-	// Seat recline in degrees, positive leaning back: subtracted from the head pitch.
+	uint16_t head_tracking_auto_center{};
+	// Seat recline in degrees of leaning back: subtracted from the head pitch.
 	int8_t head_tracking_recline{};
 	// Treat an attached Joy-Con as playing without the goggles.
 	bool off_with_attached_joycon{};
