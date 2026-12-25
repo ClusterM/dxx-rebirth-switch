@@ -1023,7 +1023,7 @@ static void draw_automap(fvcobjptr &vcobjptr, automap &am, fix eye = 0)
 #if DXX_BUILD_DESCENT == 1
 		const auto s1{TXT_SLIDE_UPDOWN};
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
-		const auto &s2{""};
+		const auto &s2{"Hold - and X/Y to change viewing distance"};
 #else
 		const auto &s2{"F9/F10 Changes viewing distance"};
 #endif
@@ -1044,7 +1044,7 @@ static void draw_automap(fvcobjptr &vcobjptr, automap &am, fix eye = 0)
 	}
 #elif DXX_BUILD_DESCENT == 2
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
-		const auto &s1{""};
+        const auto &s1{"Hold - and X/Y to change viewing distance"};
 		const auto &s2{"Hold - and A to open Markers menu"};
 #else
 		const auto &s1{"F9/F10 Changes viewing distance"};
@@ -1057,7 +1057,12 @@ static void draw_automap(fvcobjptr &vcobjptr, automap &am, fix eye = 0)
 #endif
 		x += dx, y0 += dy, y1 += dy, y2 += dy;
 		auto &game_font{*GAME_FONT};
+#if DXX_BUILD_DESCENT == 2 && defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+		/* The upstream text joins its parts with " - ", which reads as the - button here. */
+		gr_string(canvas, game_font, x, y0, "Flight controls move, Accel/Reverse zooms in/out");
+#else
 		gr_string(canvas, game_font, x, y0, TXT_TURN_SHIP);
+#endif
 		gr_string(canvas, game_font, x, y1, s1);
 		gr_string(canvas, game_font, x, y2, s2);
 	}
@@ -1340,6 +1345,18 @@ static window_event_result automap_process_input(const d_event &event, automap &
 		return window_event_result::handled;
 	}
 #endif
+	/* Hold - and Y or X to change the viewing distance, as F9 and F10 do. */
+	if (const bool closer = switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_Y);
+		(closer || switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_X)) && switch_controller_take_minus_combo())
+	{
+		const int limit = am.segment_limit + (closer ? -1 : 1);
+		if (limit >= 1 && limit <= am.max_segments_away)
+		{
+			am.segment_limit = limit;
+			adjust_segment_limit(am, limit);
+		}
+		return window_event_result::handled;
+	}
 	if (switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_B) &&
 		!kconfig_joystick_button_moves(SDL_CONTROLLER_BUTTON_B))
 		return window_event_result::close;
