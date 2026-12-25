@@ -119,6 +119,7 @@ You cannot remap **−**. If a pilot from an older version does not use the Swit
 | --- | --- |
 | **−** or **B** | Close the automap |
 | Hold **−** and press **A** | Open the **Markers** menu in Descent II |
+| Hold **−** and press **Y** or **X** | Show fewer or more of the map around you |
 
 #### Briefings and movies
 
