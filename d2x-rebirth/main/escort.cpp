@@ -2088,14 +2088,47 @@ static void toggle_escort_menu_messages(d_unique_buddy_state &buddy_state)
 }
 
 #ifdef __SWITCH__
+// The marker that the player sent the Guide-Bot to, or None.
+static game_marker_index get_escort_goal_marker(const d_unique_buddy_state &buddy_state)
+{
+	const auto goal = buddy_state.Escort_special_goal;
+	if (goal >= ESCORT_GOAL_MARKER1 && goal <= ESCORT_GOAL_MARKER9)
+		return static_cast<game_marker_index>(goal - ESCORT_GOAL_MARKER1);
+	return game_marker_index::None;
+}
+
+// Why the player cannot command the Guide-Bot now, or nullptr.
+static const char *get_escort_unavailable_reason()
+{
+	auto &objects = LevelUniqueObjectState.Objects;
+#if DXX_USE_MULTIPLAYER
+	if (+(Game_mode & GM_MULTI) && !check_warn_local_player_can_control_guidebot(objects.vcptr, LevelUniqueObjectState.BuddyState, Netgame))
+		return "Guide-Bot commands unavailable.";
+#endif
+	if (find_escort(objects.vmptridx, LevelSharedRobotInfoState.Robot_info) == object_none)
+		return "No Guide-Bot present in mine!";
+	if (!ok_for_buddy_to_talk())
+		return "Guide-Bot has not been released.";
+	return nullptr;
+}
+
 struct switch_escort_menu : newmenu
 {
-	const game_marker_index marker;
-	switch_escort_menu(const std::ranges::subrange<newmenu_item *> entries, const int current, const game_marker_index marker, grs_canvas &src) :
+	static constexpr int marker_row = std::size(escort_menu_commands);
+	// The row of the command in effect.
+	int active_row;
+	switch_escort_menu(const std::ranges::subrange<newmenu_item *> entries, const int current, grs_canvas &src) :
 		newmenu(menu_title{nullptr}, menu_subtitle{"Guide-Bot Command"}, menu_filename{nullptr}, tiny_mode_flag::normal, tab_processing_flag::ignore, adjusted_citem::create(entries, current), src),
-		marker{marker}
+		active_row{current}
 	{
 		enter_changes_radio_or_check = true;
+		// Find Marker opens the list again to pick another marker.
+		radio_can_be_reselected = true;
+	}
+	bool select_marker()
+	{
+		const auto marker = switch_select_marker(get_escort_goal_marker(LevelUniqueObjectState.BuddyState));
+		return marker != game_marker_index::None && switch_send_guidebot_to_marker(marker);
 	}
 	window_event_result event_handler(const d_event &event) override
 	{
@@ -2111,10 +2144,19 @@ struct switch_escort_menu : newmenu
 			auto &messages = *(items.end() - 2);
 			if (&items[row] == &messages)
 				toggle_escort_menu_messages(buddy_state);
-			else if (std::cmp_less(row, std::size(escort_menu_commands)))
+			else if (row != marker_row)
+			{
 				select_escort_menu_goal(buddy_state, escort_menu_commands[row].key);
+				active_row = row;
+			}
+			else if (select_marker())
+				active_row = row;
 			else
-				select_escort_menu_goal(buddy_state, KEY_1 + static_cast<unsigned>(marker), marker);
+			{
+				// Nothing changed, so mark the previous command again.
+				items[row].value = 0;
+				items[active_row].value = 1;
+			}
 			messages.value = !buddy_state.Buddy_messages_suppressed;
 			return window_event_result::handled;
 		}
@@ -2126,29 +2168,31 @@ struct switch_escort_menu : newmenu
 }
 
 #ifdef __SWITCH__
+bool switch_send_guidebot_to_marker(const game_marker_index marker)
+{
+	auto reason = get_escort_unavailable_reason();
+	// A cooperative game has more markers than the Guide-Bot has goals.
+	if (!reason && static_cast<unsigned>(marker) > ESCORT_GOAL_MARKER9 - ESCORT_GOAL_MARKER1)
+		reason = "Guide-Bot cannot find this marker.";
+	if (reason)
+	{
+		nm_messagebox_str(menu_title{nullptr}, {TXT_OK}, menu_subtitle{reason});
+		return false;
+	}
+	select_escort_menu_goal(LevelUniqueObjectState.BuddyState, KEY_1 + static_cast<unsigned>(marker), marker);
+	return true;
+}
+
 void do_switch_escort_menu()
 {
 	auto &objects = LevelUniqueObjectState.Objects;
 	auto &buddy_state = LevelUniqueObjectState.BuddyState;
 	const auto &&buddy = find_escort(objects.vmptridx, LevelSharedRobotInfoState.Robot_info);
-	const char *unavailable = nullptr;
-#if DXX_USE_MULTIPLAYER
-	if (+(Game_mode & GM_MULTI) && !check_warn_local_player_can_control_guidebot(objects.vcptr, buddy_state, Netgame))
-		unavailable = "Guide-Bot commands unavailable.";
-#endif
-	if (!unavailable)
-	{
-		if (buddy == object_none)
-			unavailable = "No Guide-Bot present in mine!";
-		else if (!ok_for_buddy_to_talk())
-			unavailable = "Guide-Bot has not been released.";
-	}
+	const auto unavailable = get_escort_unavailable_reason();
 
 	std::array<newmenu_item, std::size(escort_menu_commands) + 3> items;
 	unsigned count = 0, selected = 0;
 	std::array<char, 24> next_goal_text;
-	std::array<char, 12> marker_text;
-	auto marker = game_marker_index::None;
 	if (unavailable)
 		nm_set_item_text(items[count++], unavailable);
 	else
@@ -2169,16 +2213,14 @@ void do_switch_escort_menu()
 			const auto label = command.key == KEY_0 && next_goal != ESCORT_GOAL_UNSPECIFIED ? next_goal_text.data() : command.label;
 			nm_set_item_radio(items[count++], label, active, 0);
 		}
-		if (active_goal >= ESCORT_GOAL_MARKER1 && active_goal <= ESCORT_GOAL_MARKER9)
-		{
-			marker = static_cast<game_marker_index>(active_goal - ESCORT_GOAL_MARKER1);
+		const bool marker_active = get_escort_goal_marker(buddy_state) != game_marker_index::None;
+		if (marker_active)
 			selected = count;
-			nm_set_item_radio(items[count++], get_goal_text(active_goal, marker_text), true, 0);
-		}
+		nm_set_item_radio(items[count++], "Find Marker...", marker_active, 0);
 		nm_set_item_checkbox(items[count++], "Guide-Bot Messages", !buddy_state.Buddy_messages_suppressed);
 	}
 	nm_set_item_menu(items[count++], "Rename Guide-Bot");
-	run_blocking_newmenu<switch_escort_menu>(std::ranges::subrange(items.data(), items.data() + count), selected, marker, grd_curscreen->sc_canvas);
+	run_blocking_newmenu<switch_escort_menu>(std::ranges::subrange(items.data(), items.data() + count), selected, grd_curscreen->sc_canvas);
 }
 #endif
 

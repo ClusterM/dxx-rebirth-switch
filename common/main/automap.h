@@ -57,6 +57,8 @@ void InitMarkerInput();
 window_event_result MarkerInputMessage(int key, control_info &Controls);
 #ifdef __SWITCH__
 bool do_switch_marker_menu();
+// Let the player pick one of their placed markers; None if they cancel.
+game_marker_index switch_select_marker(game_marker_index current);
 #endif
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
 void switch_edit_marker_message();
