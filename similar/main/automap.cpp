@@ -69,6 +69,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "switch-keyboard.h"
 #include "switch-vr.h"
 #include "automap.h"
+#include "escort.h"
 #include "timer.h"
 #include "config.h"
 #include "playsave.h"
@@ -86,6 +87,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include <memory>
 #include <optional>
 #include <span>
+#include <string_view>
 
 #define EF_USED     1   // This edge is used
 #define EF_DEFINING 2   // A structure defining edge that should always draw.
@@ -487,58 +489,109 @@ xrange<game_marker_index> get_game_marker_range(const game_mode_flags game_mode,
 	return {base, static_cast<game_marker_index>(static_cast<unsigned>(base) + maxdrop)};
 }
 
+#ifdef __SWITCH__
+// The markers that the local player has placed, with their menu labels.
+struct placed_marker_list
+{
+	std::array<game_marker_index, MAX_DROP_SINGLE> ids;
+	std::array<std::array<char, sizeof("Marker 16: ...") + MARKER_MESSAGE_LEN>, MAX_DROP_SINGLE> labels;
+	int count{0};
+	placed_marker_list()
+	{
+		const auto maxdrop = MarkerState.get_markers_per_player(Game_mode, Netgame.max_numplayers);
+		for (const auto id : get_game_marker_range(Game_mode, Netgame.max_numplayers, Player_num, maxdrop))
+		{
+			if (MarkerState.imobjidx[id] == object_none)
+				continue;
+			auto &label = labels[count];
+			const std::string_view message{MarkerState.message[id].data()};
+			const auto print_label = [&](const std::size_t length, const char *const ending) {
+				snprintf(label.data(), label.size(), "Marker %u%s%.*s%s", static_cast<unsigned>(id) + 1,
+					message.empty() ? "" : ": ", static_cast<int>(length), message.data(), ending);
+			};
+			print_label(message.size(), "");
+			// Shorten a long name so the menu stays well inside the screen.
+			for (auto length = message.size(); length && gr_get_string_size(*MEDIUM1_FONT, label.data()).width > SWIDTH * 3 / 5;)
+			{
+				do {
+					--length;
+				} while (length && message[length - 1] == ' ');
+				print_label(length, "...");
+			}
+			ids[count++] = id;
+		}
+		if (!count)
+			nm_messagebox_str(menu_title{nullptr}, {TXT_OK}, menu_subtitle{"No markers"});
+	}
+};
+#endif
+
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
 static void show_automap_markers_menu()
 {
-	std::array<newmenu_item, MAX_DROP_SINGLE + 2> items;
-	std::array<game_marker_index, MAX_DROP_SINGLE> ids;
-	std::array<std::array<char, sizeof("Marker 16: ") + MARKER_MESSAGE_LEN>, MAX_DROP_SINGLE> labels;
-	const auto maxdrop = MarkerState.get_markers_per_player(Game_mode, Netgame.max_numplayers);
-	int count = 0, selected = -1;
-	for (const auto id : get_game_marker_range(Game_mode, Netgame.max_numplayers, Player_num, maxdrop))
-	{
-		if (MarkerState.imobjidx[id] == object_none)
-			continue;
-		auto &label = labels[count];
-		const auto &message = MarkerState.message[id];
-		snprintf(label.data(), label.size(), "Marker %u%s%.*s", static_cast<unsigned>(id) + 1,
-			message.front() ? ": " : "", static_cast<int>(MARKER_MESSAGE_LEN) - 1, message.data());
-		const bool highlighted = MarkerState.HighlightMarker == id;
-		if (highlighted)
-			selected = count;
-		nm_set_item_radio(items[count], label.data(), highlighted, 0);
-		items[count].radio().allow_no_selection = true;
-		ids[count++] = id;
-	}
+	const placed_marker_list markers;
+	const auto count = markers.count;
 	if (!count)
-	{
-		nm_messagebox_str(menu_title{nullptr}, {TXT_OK}, menu_subtitle{"No markers"});
 		return;
+	std::array<newmenu_item, MAX_DROP_SINGLE + 3> items;
+	int selected = -1;
+	for (int i = 0; i != count; ++i)
+	{
+		const bool highlighted = MarkerState.HighlightMarker == markers.ids[i];
+		if (highlighted)
+			selected = i;
+		nm_set_item_radio(items[i], markers.labels[i].data(), highlighted, 0);
+		items[i].radio().allow_no_selection = true;
 	}
 
 	nm_set_item_text(items[count], "");
-	const auto delete_item = count + 1;
+	const auto guidebot_item = count + 1, delete_item = count + 2;
+	nm_set_item_menu(items[guidebot_item], "Send Guide-Bot Here");
+	nm_set_item_menu(items[delete_item], "Delete Marker");
+	// Both need a selected marker.
 	if (selected < 0)
-		nm_set_item_text(items[delete_item], "Delete Marker");
-	else
-		nm_set_item_menu(items[delete_item], "Delete Marker");
+		items[guidebot_item].type = items[delete_item].type = nm_type::text;
 	const auto on_event = +[](newmenu *const menu, const d_event &event, const game_marker_index *const markers) {
 		if (event.type == event_type::window_created)
 			menu->enter_changes_radio_or_check = true;
 		else if (event.type == event_type::newmenu_changed)
 		{
 			MarkerState.HighlightMarker = markers[static_cast<const d_change_event &>(event).citem];
-			menu->items.back().type = nm_type::menu;
+			for (auto &action : std::ranges::subrange(menu->items.end() - 2, menu->items.end()))
+				action.type = nm_type::menu;
 		}
 		return 0;
 	};
-	if (newmenu_do2(menu_title{nullptr}, menu_subtitle{"Markers"}, std::ranges::subrange(items.data(), items.data() + delete_item + 1),
-		on_event, std::as_const(ids).data(), std::max(selected, 0)) == delete_item)
+	const auto choice = newmenu_do2(menu_title{nullptr}, menu_subtitle{"Markers"}, std::ranges::subrange(items.data(), items.data() + delete_item + 1),
+		on_event, markers.ids.data(), std::max(selected, 0));
+	if (choice == guidebot_item)
+		switch_send_guidebot_to_marker(MarkerState.HighlightMarker);
+	else if (choice == delete_item)
 		confirm_marker_deletion();
 }
 #endif
 
 }
+
+#ifdef __SWITCH__
+game_marker_index switch_select_marker(const game_marker_index current)
+{
+	const placed_marker_list markers;
+	if (!markers.count)
+		return game_marker_index::None;
+	std::array<newmenu_item, MAX_DROP_SINGLE> items;
+	int selected = 0;
+	for (int i = 0; i != markers.count; ++i)
+	{
+		if (markers.ids[i] == current)
+			selected = i;
+		nm_set_item_menu(items[i], markers.labels[i].data());
+	}
+	const auto choice = newmenu_do2(menu_title{nullptr}, menu_subtitle{"Find Marker"}, std::ranges::subrange(items.data(), items.data() + markers.count),
+		unused_newmenu_subfunction, unused_newmenu_userdata, selected);
+	return choice < 0 ? game_marker_index::None : markers.ids[choice];
+}
+#endif
 #endif
 
 // -------------------------------------------------------------

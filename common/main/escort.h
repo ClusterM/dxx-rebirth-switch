@@ -37,6 +37,8 @@ extern void change_guidebot_name(void);
 void do_escort_menu(escort_menu_style);
 #ifdef __SWITCH__
 void do_switch_escort_menu();
+// Returns false after telling the player why the Guide-Bot cannot go there.
+bool switch_send_guidebot_to_marker(game_marker_index marker);
 #endif
 void detect_escort_goal_accomplished(vmobjptridx_t index);
 void detect_escort_goal_fuelcen_accomplished();

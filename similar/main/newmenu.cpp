@@ -895,7 +895,11 @@ static void newmenu_scroll(newmenu *const menu, const int amount)
 
 static int nm_trigger_radio_button(newmenu &menu, newmenu_item &citem)
 {
-	const bool changed = !std::exchange(citem.value, 1);
+	const bool changed = !std::exchange(citem.value, 1)
+#ifdef __SWITCH__
+		|| menu.radio_can_be_reselected
+#endif
+		;
 	const auto cg = citem.radio().group;
 	range_for (auto &r, menu.items)
 	{
