@@ -557,7 +557,7 @@ static void read_player_dxx(const char *filename)
 							calibration.interface_size_percent = parsed;
 						else if (vr_auto_center && parsed >= 0 && std::cmp_less_equal(parsed, switch_vr_max_auto_center))
 							calibration.head_tracking_auto_center = parsed;
-						else if (vr_recline && parsed >= -switch_vr_max_recline && parsed <= switch_vr_max_recline)
+						else if (vr_recline && parsed >= 0 && parsed <= switch_vr_max_recline)
 							calibration.head_tracking_recline = parsed;
 						else if (vr_interface_distance)
 						{
