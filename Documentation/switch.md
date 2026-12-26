@@ -133,7 +133,7 @@ In handheld mode, you can also use the touchscreen. Tap an item to select it, dr
 | --- | --- |
 | **A** | Show the next page |
 | **B** | Skip the briefing |
-| **A** or **B** on a title screen or movie | Skip it |
+| **A**, **B**, or a tap on a title screen or movie | Skip it |
 
 #### Pilot list and demo list
 
