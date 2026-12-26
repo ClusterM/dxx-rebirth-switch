@@ -122,6 +122,10 @@ In handheld mode, you can also use the touchscreen. Tap an item to select it, dr
 | **−** or **B** | Close the automap |
 | Hold **−** and press **A** | Open the **Markers** menu in Descent II |
 | Hold **−** and press **Y** or **X** | Show fewer or more of the map around you |
+| Drag one finger on the touchscreen | Move the map |
+| Pinch or spread two fingers | Zoom out or in |
+| Rotate two fingers | Roll the map |
+| Drag two fingers together | Turn the map |
 
 #### Briefings and movies
 
