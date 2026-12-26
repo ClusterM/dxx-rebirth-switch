@@ -155,8 +155,6 @@ constexpr const char *weapon_wheel_button_keys[]{"weapon_wheel_button1", "weapon
 #define VR_KIT_LENS_SPACING_TEXT "vr_kit_lens_spacing_px"
 #define VR_KIT_LENS_VERTICAL_TEXT "vr_kit_lens_vertical_offset_px"
 #define VR_KIT_DEPTH_TEXT "vr_kit_depth_percent"
-#define VR_KIT_OLED_TEXT "vr_kit_oled"
-#define VR_KIT_PANEL_TEXT "vr_kit_panel_profile"
 #define VR_KIT_DISTORTION_TEXT "vr_kit_distortion"
 #define VR_KIT_EDGE_DISTORTION_TEXT "vr_kit_distortion_k2"
 #define VR_KIT_WORLD_SCALE_TEXT "vr_kit_world_scale_percent"
@@ -513,17 +511,9 @@ static void read_player_dxx(const char *filename)
 					PlayerCfg.VRKitCalibration.off_with_attached_joycon = !strcmp(value, "1");
 					continue;
 				}
-				if (!strcmp(line, VR_KIT_OLED_TEXT))
-				{
-					// Older files stored an OLED override. An unset override uses detection.
-					if (!strcmp(value, "1") && PlayerCfg.VRKitCalibration.panel == switch_vr_panel_profile::automatic)
-						PlayerCfg.VRKitCalibration.panel = switch_vr_panel_profile::oled;
-					continue;
-				}
 				const bool vr_lens_spacing = !strcmp(line, VR_KIT_LENS_SPACING_TEXT);
 				const bool vr_lens_vertical = !strcmp(line, VR_KIT_LENS_VERTICAL_TEXT);
 				const bool vr_depth = !strcmp(line, VR_KIT_DEPTH_TEXT);
-				const bool vr_panel = !strcmp(line, VR_KIT_PANEL_TEXT);
 				const bool vr_distortion = !strcmp(line, VR_KIT_DISTORTION_TEXT);
 				const bool vr_edge_distortion = !strcmp(line, VR_KIT_EDGE_DISTORTION_TEXT);
 				const bool vr_world_scale = !strcmp(line, VR_KIT_WORLD_SCALE_TEXT);
@@ -531,7 +521,7 @@ static void read_player_dxx(const char *filename)
 				const bool vr_interface_distance = !strcmp(line, VR_KIT_INTERFACE_DISTANCE_TEXT);
 				const bool vr_auto_center = !strcmp(line, VR_KIT_AUTO_CENTER_TEXT);
 				const bool vr_recline = !strcmp(line, VR_KIT_RECLINE_TEXT);
-				if (vr_lens_spacing || vr_lens_vertical || vr_depth || vr_panel || vr_distortion || vr_edge_distortion || vr_world_scale || vr_interface_size || vr_interface_distance || vr_auto_center || vr_recline)
+				if (vr_lens_spacing || vr_lens_vertical || vr_depth || vr_distortion || vr_edge_distortion || vr_world_scale || vr_interface_size || vr_interface_distance || vr_auto_center || vr_recline)
 				{
 					int parsed;
 					const auto end = value + strlen(value);
@@ -545,8 +535,6 @@ static void read_player_dxx(const char *filename)
 							calibration.lens_vertical_offset_px = parsed;
 						else if (vr_depth && parsed >= 0 && parsed <= 100)
 							calibration.depth_percent = parsed;
-						else if (vr_panel && parsed >= 0 && parsed <= underlying_value(switch_vr_panel_profile::oled))
-							calibration.panel = static_cast<switch_vr_panel_profile>(parsed);
 						else if (vr_distortion && parsed >= switch_vr_min_distortion && parsed <= switch_vr_max_distortion)
 							calibration.distortion = parsed;
 						else if (vr_edge_distortion && parsed >= switch_vr_min_edge_distortion && parsed <= switch_vr_max_edge_distortion)
@@ -1027,7 +1015,6 @@ static int write_player_dxx(const char *filename)
 		PHYSFSX_printf(fout, VR_KIT_LENS_SPACING_TEXT "=%u\n", static_cast<unsigned>(calibration.lens_spacing_px));
 		PHYSFSX_printf(fout, VR_KIT_LENS_VERTICAL_TEXT "=%d\n", calibration.lens_vertical_offset_px);
 		PHYSFSX_printf(fout, VR_KIT_DEPTH_TEXT "=%u\n", static_cast<unsigned>(calibration.depth_percent));
-		PHYSFSX_printf(fout, VR_KIT_PANEL_TEXT "=%u\n", static_cast<unsigned>(calibration.panel));
 		PHYSFSX_printf(fout, VR_KIT_DISTORTION_TEXT "=%d\n", calibration.distortion);
 		PHYSFSX_printf(fout, VR_KIT_EDGE_DISTORTION_TEXT "=%d\n", calibration.edge_distortion);
 		PHYSFSX_printf(fout, VR_KIT_WORLD_SCALE_TEXT "=%u\n", static_cast<unsigned>(calibration.world_scale_percent));

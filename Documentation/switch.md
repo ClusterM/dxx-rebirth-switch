@@ -300,7 +300,23 @@ If the guest does not find the host, choose **Join Game Manually** and enter the
 Chat and message macros need a USB keyboard. Press **F8** to open the chat.
 
 
-## Nintendo Labo VR Kit
+## VR
+
+It is hard to believe, but the Nintendo Switch can give you a pretty decent VR experience if you set everything up correctly. Simple VR games for it already exist, and so does an official cardboard headset, the Nintendo Labo VR Kit. The main rule of using the Nintendo Labo VR Kit is... do not use the Nintendo Labo VR Kit! Seriously, it is terrible:
+
+- You cannot adjust the distance between the lenses to match your eyes.
+- You cannot adjust the focus to your eyesight.
+- The lenses have a horrible, unnatural curvature.
+- It has no head strap.
+- It has no soft padding, so it digs into your skin.
+
+Luckily, third-party VR headsets for the Switch are easy to find. I recommend the **Devaso VR Headset**: it is well made and comfortable. Start with these settings for it:
+
+- **K1** and **K2**: 15 and 0. To set both, select **Reset to Devaso VR Headset** in **Lens distortion…**.
+- **Lens spacing**: match the lens distance that you set on the headset. That distance must match the distance between your own pupils. A caliper and a prescription from your eye doctor will help. Take your time with this setting, because comfortable play depends on it.
+- Everything else: to your taste.
+
+The sections below explain how to set everything up. Once again, do not rush the setup: a careful one is what lets you play without discomfort and enjoy the game.
 
 ### Turn on stereoscopic 3D
 
@@ -310,7 +326,7 @@ If you also play in handheld mode without the goggles, turn on **Off with Joy-Co
 
 ### Calibrate the lenses
 
-The game selects the LCD or the OLED lens profile from the console model. **VR Settings** shows the detected model. Calibrate each lens with your other eye closed.
+All the initial settings are for the Nintendo Labo VR Kit and your console model (LCD or OLED), which the game detects by itself. Calibrate each lens with your other eye closed.
 
 1. Open **Lens alignment…**.
 2. Move **Lens spacing** and **Lens height** until the rings are centered in the lens. The outer ring must follow the lens rim.
@@ -318,8 +334,6 @@ The game selects the LCD or the OLED lens profile from the console model. **VR S
 4. Adjust **K1** until the inner lines of the grid are straight.
 5. Adjust **K2** until the lines near the rim are straight.
 6. Check the inner lines again.
-
-To return to the starting position for your console model, select **Reset to LCD lens centers** or **Reset to OLED lens centers** in **Lens alignment…**. To turn off the distortion correction, select **Set correction to zero** in **Lens distortion…**.
 
 ### Set the depth and the interface
 
@@ -345,13 +359,7 @@ Turn on **Head tracking** in **VR Settings** to look around in flight. The game 
 
 To set the forward direction, look toward the horizon. Then hold **−** and press **+**. The game also resets the forward direction when a level loads.
 
-The motion sensor drifts a little, so over time the forward direction can move away from the front of your head. **Auto-center** in **VR Settings** corrects this. It slowly turns the forward direction toward where you look. Most of the time you look ahead, so the forward direction stays in front of you.
-
-The setting is the turn speed in degrees per minute, from 0 to 400. It is off by default. At 100 degrees per minute, less than 2 degrees per second, you barely notice the turn when you look around in flight. A higher value corrects drift faster, but the HUD follows your glance more. A lower value keeps the HUD steadier, but corrects drift slower. Select **off** to keep the forward direction fixed. You then reset it yourself with **−** and **+**.
-
-If you play leaning back in a chair, set **Seat recline** in **VR Settings** to the angle of the chair back. The view then looks straight ahead when your head is tilted back by that angle.
-
-If the view turns slowly while you hold your head still, calibrate the gyro drift:
+The motion sensor drifts, so the view can slowly turn away while you hold your head still. To prevent this, it is highly recommended to calibrate the gyro drift every time you start the game:
 
 1. Select **Calibrate gyro drift…** in **VR Settings**.
 2. Put the console or the VR Kit down on a table. Any side can face up.
@@ -359,6 +367,12 @@ If the view turns slowly while you hold your head still, calibrate the gyro drif
 4. Set the forward direction again before you fly.
 
 The calibration lasts until you exit the game.
+
+Even after the calibration, a little drift can remain, so over time the forward direction can move away from the front of your head. **Auto-center** in **VR Settings** corrects this. It slowly turns the forward direction toward where you look. Most of the time you look ahead, so the forward direction stays in front of you. However, high **Auto-center** values can cause severe discomfort in menus and on the automap.
+
+The setting is the turn speed in degrees per minute, from 0 to 400. It is off by default. At 100 degrees per minute, less than 2 degrees per second, you barely notice the turn when you look around in flight. A higher value corrects drift faster, but the HUD follows your glance more. A lower value keeps the HUD steadier, but corrects drift slower. Select **off** to keep the forward direction fixed. You then reset it yourself with **−** and **+**.
+
+If you play leaning back in a chair, set **Seat recline** in **VR Settings** to the angle of the chair back. The view then looks straight ahead when your head is tilted back by that angle.
 
 
 ## Build from source

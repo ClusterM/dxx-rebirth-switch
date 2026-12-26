@@ -26,6 +26,9 @@ inline constexpr int switch_vr_min_distortion = -25;
 inline constexpr int switch_vr_max_distortion = 80;
 inline constexpr int switch_vr_default_distortion = 7;
 inline constexpr int switch_vr_default_edge_distortion = 30;
+// Tuned by eye for the Devaso VR Headset.
+inline constexpr int switch_vr_devaso_distortion = 15;
+inline constexpr int switch_vr_devaso_edge_distortion = 0;
 inline constexpr int switch_vr_min_edge_distortion = -40;
 inline constexpr int switch_vr_max_edge_distortion = 60;
 inline constexpr unsigned switch_vr_min_world_scale = 40;
@@ -80,19 +83,11 @@ constexpr int switch_vr_min_k2(const int k1)
 	return std::max(switch_vr_min_edge_distortion, (n + (n > 0 ? 4 : 0)) / 5);
 }
 
-enum class switch_vr_panel_profile : uint8_t
-{
-	automatic,
-	lcd,
-	oled,
-};
-
 struct switch_vr_calibration
 {
-	uint16_t lens_spacing_px{}; // Zero uses the panel's default.
+	uint16_t lens_spacing_px{}; // Zero uses the Labo VR Kit default for the console model.
 	int8_t lens_vertical_offset_px{}; // Lens centre below (+) or above (-) the screen centre, px at 720p.
 	uint8_t depth_percent{50};
-	switch_vr_panel_profile panel{switch_vr_panel_profile::automatic};
 	int8_t distortion{switch_vr_default_distortion}; // Radial k1 times 100.
 	int8_t edge_distortion{switch_vr_default_edge_distortion}; // Radial k2 times 100.
 	uint8_t world_scale_percent{50};
@@ -187,7 +182,6 @@ void switch_vr_set_viewport(int x, int y, int width, int height);
 std::pair<float, float> switch_vr_ui_position(float x, float y);
 unsigned switch_vr_lens_spacing_px();
 unsigned switch_vr_panel_lens_spacing_px();
-const char *switch_vr_detected_panel_label();
 void switch_vr_set_calibrating(bool);
 void switch_vr_set_lens_rings(bool enabled);
 void switch_vr_clear_eyes();
