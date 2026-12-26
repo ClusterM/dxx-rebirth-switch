@@ -1800,7 +1800,7 @@ namespace {
 #if defined(__SWITCH__) && DXX_USE_OGL
 struct vr_alignment_menu_items
 {
-	enum { preview, hint, lens_spacing, vertical, lcd_defaults, oled_defaults, count };
+	enum { preview, hint, lens_spacing, vertical, reset, count };
 	std::array<newmenu_item, count> m;
 
 	vr_alignment_menu_items()
@@ -1812,8 +1812,7 @@ struct vr_alignment_menu_items
 		nm_set_item_number(m[vertical], "Lens height (px at 720p)", 0, 0, switch_vr_max_lens_vertical_offset);
 		m[vertical].number().min_value = -switch_vr_max_lens_vertical_offset;
 		m[vertical].value = PlayerCfg.VRKitCalibration.lens_vertical_offset_px;
-		nm_set_item_menu(m[lcd_defaults], "Reset to LCD lens centers");
-		nm_set_item_menu(m[oled_defaults], "Reset to OLED lens centers");
+		nm_set_item_menu(m[reset], "Reset to Labo VR Kit");
 	}
 };
 
@@ -1866,9 +1865,8 @@ struct vr_alignment_menu final : vr_alignment_menu_items, newmenu
 			case event_type::newmenu_selected:
 			{
 				const auto item = static_cast<const d_select_event &>(event).citem;
-				if (item == lcd_defaults || item == oled_defaults)
+				if (item == reset)
 				{
-					cfg.panel = item == oled_defaults ? switch_vr_panel_profile::oled : switch_vr_panel_profile::lcd;
 					cfg.lens_spacing_px = 0;
 					cfg.lens_vertical_offset_px = 0;
 					m[lens_spacing].value = switch_vr_lens_spacing_px();
@@ -2050,7 +2048,7 @@ struct vr_stereo_menu final : vr_stereo_menu_items, newmenu
 
 struct vr_distortion_menu_items
 {
-	enum { preview, hint, correction, edge_correction, reset, count };
+	enum { preview, hint, correction, edge_correction, reset_labo, reset_devaso, count };
 	std::array<newmenu_item, count> m;
 
 	vr_distortion_menu_items()
@@ -2063,7 +2061,8 @@ struct vr_distortion_menu_items
 		nm_set_item_number(m[edge_correction], "K2 (outer field, x100)", 0, 0, switch_vr_max_edge_distortion);
 		m[edge_correction].number().min_value = switch_vr_min_edge_distortion;
 		m[edge_correction].value = PlayerCfg.VRKitCalibration.edge_distortion;
-		nm_set_item_menu(m[reset], "Set correction to zero");
+		nm_set_item_menu(m[reset_labo], "Reset to Labo VR Kit");
+		nm_set_item_menu(m[reset_devaso], "Reset to Devaso VR Headset");
 	}
 
 	void update_limits(const switch_vr_calibration &cfg)
@@ -2101,7 +2100,7 @@ struct vr_distortion_menu final : vr_distortion_menu_items, newmenu
 			case event_type::window_draw:
 				switch_vr_draw_distortion_grid();
 				gr_rect(w_canv, 0, m[hint].y - FSPACY(3), w_canv.cv_bitmap.bm_w - 1,
-					m[reset].y + m[reset].h + FSPACY(3), gr_find_closest_color(0, 0, 0));
+					m[reset_devaso].y + m[reset_devaso].h + FSPACY(3), gr_find_closest_color(0, 0, 0));
 				break;
 			case event_type::newmenu_changed:
 			{
@@ -2117,16 +2116,20 @@ struct vr_distortion_menu final : vr_distortion_menu_items, newmenu
 				break;
 			}
 			case event_type::newmenu_selected:
-				if (static_cast<const d_select_event &>(event).citem == reset)
+			{
+				const auto item = static_cast<const d_select_event &>(event).citem;
+				if (item == reset_labo || item == reset_devaso)
 				{
-					cfg.distortion = 0;
-					cfg.edge_distortion = 0;
-					m[correction].value = 0;
-					m[edge_correction].value = 0;
+					const bool devaso = item == reset_devaso;
+					cfg.distortion = devaso ? switch_vr_devaso_distortion : switch_vr_default_distortion;
+					cfg.edge_distortion = devaso ? switch_vr_devaso_edge_distortion : switch_vr_default_edge_distortion;
+					m[correction].value = cfg.distortion;
+					m[edge_correction].value = cfg.edge_distortion;
 					update_limits(cfg);
 					switch_vr_log_calibration();
 				}
 				return window_event_result::handled;
+			}
 			default:
 				break;
 		}
@@ -2212,7 +2215,7 @@ struct vr_gyro_calibration_menu final : vr_gyro_calibration_menu_items, newmenu
 
 struct vr_settings_menu_items
 {
-	enum { enabled, joycon, alignment, distortion, stereo, tracking, gyro, auto_center, recline, console, count };
+	enum { enabled, joycon, alignment, distortion, stereo, tracking, gyro, auto_center, recline, count };
 	std::array<newmenu_item, count> m;
 	ntstring<NM_MAX_TEXT_LEN> auto_center_text, recline_text;
 	std::array<char, 32> auto_center_label{}, recline_label{};
@@ -2234,7 +2237,6 @@ struct vr_settings_menu_items
 			vr_stereo_menu_items::nearest(switch_vr_recline_values, PlayerCfg.VRKitCalibration.head_tracking_recline),
 			0, switch_vr_slider_positions - 1, recline_text);
 		update_recline_label();
-		nm_set_item_text(m[console], switch_vr_detected_panel_label());
 	}
 
 	void update_recline_label()

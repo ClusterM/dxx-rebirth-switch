@@ -206,26 +206,19 @@ bool load_fbo_api()
 	return api.ready;
 }
 
-switch_vr_panel_profile detected_panel()
+// Falls back to the LCD profile when the model is unknown.
+bool use_oled_profile()
 {
-	static const auto panel = [] {
+	static const bool oled = [] {
 		if (R_FAILED(splInitialize()))
-			return switch_vr_panel_profile::automatic;
+			return false;
 		u64 hardware_type{};
 		const auto result = splGetConfig(SplConfigItem_HardwareType, &hardware_type);
 		splExit();
-		if (R_FAILED(result) || hardware_type > 5)
-			return switch_vr_panel_profile::automatic;
 		// SPL hardware type 5 is Aula, the Nintendo Switch OLED model.
-		return hardware_type == 5 ? switch_vr_panel_profile::oled : switch_vr_panel_profile::lcd;
+		return R_SUCCEEDED(result) && hardware_type == 5;
 	}();
-	return panel;
-}
-
-bool use_oled_profile()
-{
-	const auto panel = ::PlayerCfg.VRKitCalibration.panel;
-	return (panel == switch_vr_panel_profile::automatic ? detected_panel() : panel) == switch_vr_panel_profile::oled;
+	return oled;
 }
 
 lens_geometry build_lens_geometry()
@@ -1085,20 +1078,6 @@ unsigned switch_vr_lens_spacing_px()
 	return switch_vr_panel_lens_spacing_px();
 }
 
-const char *switch_vr_detected_panel_label()
-{
-	switch (detected_panel())
-	{
-		case switch_vr_panel_profile::oled:
-			return "Detected console: Switch OLED";
-		case switch_vr_panel_profile::lcd:
-			return "Detected console: Switch LCD";
-		case switch_vr_panel_profile::automatic:
-			return "Console detection unavailable";
-	}
-	std::unreachable();
-}
-
 void switch_vr_set_calibrating(const bool enabled)
 {
 	vr.calibrating = enabled;
@@ -1147,9 +1126,8 @@ void switch_vr_log_calibration()
 	const unsigned interface_distance = calibration.interface_distance_step < switch_vr_interface_distances.size()
 		? switch_vr_interface_distances[calibration.interface_distance_step]
 		: 0;
-	con_printf(CON_NORMAL, "Switch VR calibration: %s (%s), spacing %u px (%.1f mm), vertical %+d px, radius %.0f px at 720p, depth %u%%, world scale %u%%, radial k1 %+.2f k2 %+.2f, interface %u%% at %u (0 is far), eye buffer %s",
-		oled ? "OLED" : "LCD", calibration.panel == switch_vr_panel_profile::automatic ? "auto" : "override",
-		lenses.spacing_px, spacing_mm, lenses.vertical_offset_px, 360 * lenses.radius_scale,
+	con_printf(CON_NORMAL, "Switch VR calibration: %s, spacing %u px (%.1f mm), vertical %+d px, radius %.0f px at 720p, depth %u%%, world scale %u%%, radial k1 %+.2f k2 %+.2f, interface %u%% at %u (0 is far), eye buffer %s",
+		oled ? "OLED" : "LCD", lenses.spacing_px, spacing_mm, lenses.vertical_offset_px, 360 * lenses.radius_scale,
 		static_cast<unsigned>(calibration.depth_percent), static_cast<unsigned>(calibration.world_scale_percent),
 		lenses.distortion.k1, lenses.distortion.k2, static_cast<unsigned>(calibration.interface_size_percent),
 		interface_distance, vr.offscreen ? "framebuffer" : "window copy");
