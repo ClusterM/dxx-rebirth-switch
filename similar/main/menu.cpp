@@ -1843,6 +1843,8 @@ struct vr_alignment_menu final : vr_alignment_menu_items, newmenu
 					write_player_file();
 				break;
 			case event_type::window_draw:
+				if (!switch_vr_handheld())
+					return window_event_result::close;
 				// The game and the menus below this one fill the eye images.
 				// Erase them so the rings and this menu sit on black.
 				switch_vr_clear_eyes();
@@ -1993,6 +1995,8 @@ struct vr_stereo_menu final : vr_stereo_menu_items, newmenu
 					write_player_file();
 				break;
 			case event_type::window_draw:
+				if (!switch_vr_handheld())
+					return window_event_result::close;
 				// Keep the rows readable over the game view.
 				if (over_game)
 					gr_rect(w_canv, 0, m[depth].y - FSPACY(3), w_canv.cv_bitmap.bm_w - 1,
@@ -2098,6 +2102,8 @@ struct vr_distortion_menu final : vr_distortion_menu_items, newmenu
 					write_player_file();
 				break;
 			case event_type::window_draw:
+				if (!switch_vr_handheld())
+					return window_event_result::close;
 				switch_vr_draw_distortion_grid();
 				gr_rect(w_canv, 0, m[hint].y - FSPACY(3), w_canv.cv_bitmap.bm_w - 1,
 					m[reset_devaso].y + m[reset_devaso].h + FSPACY(3), gr_find_closest_color(0, 0, 0));
@@ -2174,6 +2180,8 @@ struct vr_gyro_calibration_menu final : vr_gyro_calibration_menu_items, newmenu
 				nm_set_item_menu(m[action], "Cancel");
 				return window_event_result::handled;
 			case event_type::window_draw:
+				if (!switch_vr_handheld())
+					return window_event_result::close;
 				if (started && !finished)
 					update_progress(switch_head_tracking_poll_calibration());
 				break;
@@ -2288,7 +2296,17 @@ struct vr_settings_menu final : vr_settings_menu_items, newmenu
 				break;
 			}
 			case event_type::newmenu_selected:
-				switch (static_cast<const d_select_event &>(event).citem)
+			{
+				const auto item = static_cast<const d_select_event &>(event).citem;
+				// These screens need the goggles or the console's motion sensor.
+				// They also close themselves when the console is docked.
+				if ((item == alignment || item == distortion || item == stereo || item == gyro) && !switch_vr_handheld())
+				{
+					nm_messagebox_str(menu_title{nullptr}, {TXT_OK}, menu_subtitle{
+						"Take the console out of the dock\nand put it in the VR headset\nto change this setting."});
+					return window_event_result::handled;
+				}
+				switch (item)
 				{
 					case alignment:
 						window_create<vr_alignment_menu>(grd_curscreen->sc_canvas);
@@ -2304,6 +2322,7 @@ struct vr_settings_menu final : vr_settings_menu_items, newmenu
 						break;
 				}
 				return window_event_result::handled;
+			}
 			case event_type::window_close:
 				write_player_file();
 				break;

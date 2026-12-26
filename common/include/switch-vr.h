@@ -182,6 +182,8 @@ void switch_vr_set_viewport(int x, int y, int width, int height);
 std::pair<float, float> switch_vr_ui_position(float x, float y);
 unsigned switch_vr_lens_spacing_px();
 unsigned switch_vr_panel_lens_spacing_px();
+// The lenses only see the console screen outside the dock.
+bool switch_vr_handheld();
 void switch_vr_set_calibrating(bool);
 void switch_vr_set_lens_rings(bool enabled);
 void switch_vr_clear_eyes();

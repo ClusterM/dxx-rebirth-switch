@@ -1078,6 +1078,11 @@ unsigned switch_vr_lens_spacing_px()
 	return switch_vr_panel_lens_spacing_px();
 }
 
+bool switch_vr_handheld()
+{
+	return appletGetOperationMode() == AppletOperationMode_Handheld;
+}
+
 void switch_vr_set_calibrating(const bool enabled)
 {
 	vr.calibrating = enabled;
@@ -1454,7 +1459,7 @@ void switch_vr_begin_frame()
 		con_printf(CON_NORMAL, "Switch VR: Joy-Con %s, stereoscopic 3D %s", joycon_attached ? "attached" : "detached",
 			joycon_attached ? "paused" : "allowed");
 	const bool requested = ((::PlayerCfg.VRKitStereoscopic3D && !joycon_attached) || vr.calibrating) &&
-		appletGetOperationMode() == AppletOperationMode_Handheld;
+		switch_vr_handheld();
 	const auto previous_distortion = vr.lenses.distortion;
 	if (requested)
 		vr.lenses = build_lens_geometry();
