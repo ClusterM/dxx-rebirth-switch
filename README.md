@@ -8,7 +8,8 @@ __________/ DXX-Rebirth /
 Yes, it's yet another AI-assisted port of Descent and Descent II to the Nintendo Switch (based on [DXX-Rebirth](https://github.com/dxx-rebirth/dxx-rebirth)). Unlike the others, this one comes with:
 
 - controls that feel right, with sensible default bindings and motion controls (yes, you can bank the ship just by tilting the controller!);
-- weapon wheels for both sticks and the touchscreen;
+- weapon wheels for both sticks;
+- touchscreen support everywhere: in the menus, on the automap, and in the weapon wheels;
 - HD Rumble for hits, homing locks and exploding mines;
 - the Switch on-screen keyboard for text input;
 - cross-platform multiplayer;
