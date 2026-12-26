@@ -2116,10 +2116,13 @@ struct switch_escort_menu : newmenu
 {
 	static constexpr int marker_row = std::size(escort_menu_commands);
 	// The row of the command in effect.
-	int active_row;
-	switch_escort_menu(const std::ranges::subrange<newmenu_item *> entries, const int current, grs_canvas &src) :
+	const int active_row;
+	// Tells the caller that the player gave a command.
+	bool &command_given;
+	bool close_requested{false};
+	switch_escort_menu(const std::ranges::subrange<newmenu_item *> entries, const int current, bool &command_given, grs_canvas &src) :
 		newmenu(menu_title{nullptr}, menu_subtitle{"Guide-Bot Command"}, menu_filename{nullptr}, tiny_mode_flag::normal, tab_processing_flag::ignore, adjusted_citem::create(entries, current), src),
-		active_row{current}
+		active_row{current}, command_given{command_given}
 	{
 		enter_changes_radio_or_check = true;
 		// Find Marker opens the list again to pick another marker.
@@ -2147,10 +2150,10 @@ struct switch_escort_menu : newmenu
 			else if (row != marker_row)
 			{
 				select_escort_menu_goal(buddy_state, escort_menu_commands[row].key);
-				active_row = row;
+				command_given = close_requested = true;
 			}
 			else if (select_marker())
-				active_row = row;
+				command_given = close_requested = true;
 			else
 			{
 				// Nothing changed, so mark the previous command again.
@@ -2160,7 +2163,14 @@ struct switch_escort_menu : newmenu
 			messages.value = !buddy_state.Buddy_messages_suppressed;
 			return window_event_result::handled;
 		}
-		return newmenu::event_handler(event);
+		// A controller button arrives as a nested key event, which can delete this menu.
+		const auto exists = track();
+		const auto result = newmenu::event_handler(event);
+		// newmenu ignores the result of newmenu_changed, so close the menu here.
+		// Clear the request first, because closing sends more events to the menu.
+		if (*exists && std::exchange(close_requested, false))
+			return window_event_result::close;
+		return result;
 	}
 };
 #endif
@@ -2183,7 +2193,7 @@ bool switch_send_guidebot_to_marker(const game_marker_index marker)
 	return true;
 }
 
-void do_switch_escort_menu()
+bool do_switch_escort_menu()
 {
 	auto &objects = LevelUniqueObjectState.Objects;
 	auto &buddy_state = LevelUniqueObjectState.BuddyState;
@@ -2220,7 +2230,9 @@ void do_switch_escort_menu()
 		nm_set_item_checkbox(items[count++], "Guide-Bot Messages", !buddy_state.Buddy_messages_suppressed);
 	}
 	nm_set_item_menu(items[count++], "Rename Guide-Bot");
-	run_blocking_newmenu<switch_escort_menu>(std::ranges::subrange(items.data(), items.data() + count), selected, grd_curscreen->sc_canvas);
+	bool command_given{false};
+	run_blocking_newmenu<switch_escort_menu>(std::ranges::subrange(items.data(), items.data() + count), selected, command_given, grd_curscreen->sc_canvas);
+	return command_given;
 }
 #endif
 
