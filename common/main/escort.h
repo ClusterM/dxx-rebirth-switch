@@ -36,7 +36,8 @@ enum class escort_menu_style : bool
 extern void change_guidebot_name(void);
 void do_escort_menu(escort_menu_style);
 #ifdef __SWITCH__
-void do_switch_escort_menu();
+// Returns true if the player gave a command.
+bool do_switch_escort_menu();
 // Returns false after telling the player why the Guide-Bot cannot go there.
 bool switch_send_guidebot_to_marker(game_marker_index marker);
 #endif

@@ -1001,8 +1001,7 @@ static game_menu_action do_switch_game_menu(const bool allow_saveload)
 				do_cockpit_windows_menu();
 				return 1;
 			case action::guidebot:
-				do_switch_escort_menu();
-				return 1;
+				return do_switch_escort_menu() ? 0 : 1;
 #endif
 #if DXX_USE_SDLMIXER
 			case action::jukebox:
