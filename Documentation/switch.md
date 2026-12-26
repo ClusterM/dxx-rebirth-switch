@@ -12,6 +12,7 @@
 - **MIDI music.** Both games play their MIDI soundtracks with the included instrument bank.
 - **Jukebox.** Jukebox plays your own tracks from the SD card. You can browse the SD card and pick folders, playlists, or single files right from the game.
 - **Weapon wheels.** Pick a weapon with either stick or by touch.
+- **Touchscreen.** Tap, scroll, and drag sliders in the menus. On the [automap](#automap), drag the map with one finger, or use two fingers to zoom, roll, and turn it.
 - **Cross-platform multiplayer.** Play with other Switch consoles and with DXX-Rebirth on other platforms.
 - **Add-ons.** Install music packs, CD soundtracks, high-resolution menus, movies, and add-on missions.
 - **Nintendo Labo VR Kit.** Play in stereoscopic 3D through the VR Kit lenses. Head tracking works too: turn your head to look around.
