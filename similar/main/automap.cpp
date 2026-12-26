@@ -45,9 +45,6 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "player.h"
 #include "bm.h"
 #include "key.h"
-#ifdef __SWITCH__
-#include "mouse.h"
-#endif
 #include "newmenu.h"
 #include "textures.h"
 #include "hudmsg.h"
@@ -87,7 +84,9 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "d_range.h"
 #include "d_zip.h"
 #include <array>
+#include <cmath>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -118,9 +117,83 @@ struct Edge_info
 	ubyte num_faces;    // 1  bytes  // 31 bytes...
 };
 
+#ifdef __SWITCH__
+/* Touch gestures move the map's camera directly instead of simulating the
+ * flight controls, so the map follows the fingers.
+ */
+struct automap_touch
+{
+	struct point
+	{
+		float x, y;
+	};
+	struct finger
+	{
+		Sint64 id;
+		// Window coordinates from 0 to 1. The map already shows `applied`.
+		point current, applied;
+	};
+	enum class gesture : uint8_t
+	{
+		undecided,
+		attached,	// The map slides, zooms and rolls under the fingers.
+		turning,	// Two fingers moving together pitch and turn the map.
+	};
+	std::array<finger, 2> fingers;
+	unsigned count{};
+	gesture mode{};
+	// The opposite side of the map faces the player, so it turns the other way.
+	bool upside_down{};
+	// In free flight, the point of the map that the fingers hold.
+	std::optional<vms_vector> anchor;
+	void restart();
+	void handle_event(const d_touch_event &event);
+};
+
+void automap_touch::restart()
+{
+	mode = gesture::undecided;
+	anchor.reset();
+	for (auto &f : fingers)
+		f.applied = f.current;
+}
+
+void automap_touch::handle_event(const d_touch_event &event)
+{
+	const point position{event.x, event.y};
+	const auto end{std::next(fingers.begin(), count)};
+	const auto found{std::find_if(fingers.begin(), end, [&event](const finger &f) { return f.id == event.finger; })};
+	if (event.type == event_type::touch_moved)
+	{
+		if (found != end)
+			found->current = position;
+		return;
+	}
+	if (event.type == event_type::touch_up)
+	{
+		if (found == end)
+			return;
+		// The other finger continues to move the map.
+		if (found == fingers.begin())
+			fingers[0] = fingers[1];
+		-- count;
+	}
+	else if (found != end)
+		found->current = position;
+	else if (count < fingers.size())
+		fingers[count++] = {event.finger, position, position};
+	else
+		return;
+	restart();
+}
+#endif
+
 struct automap : ::dcx::window
 {
 	static constexpr fix ZOOM_DEFAULT{i2f(20 * 10)};
+#ifdef __SWITCH__
+	automap_touch touch;
+#endif
 	using ::dcx::window::window;
 	fix64			entry_time;
 	fix64			t1, t2;
@@ -986,6 +1059,191 @@ static void automap_apply_input(automap &am, const vms_matrix &plrorient, const 
 	}
 }
 
+#ifdef __SWITCH__
+struct automap_view_size
+{
+	float half_width, half_height;
+	// Pixels per unit of width or height, for a point one unit away.
+	float focus_x, focus_y;
+};
+
+// Repeat the projection of g3_start_frame and g3_set_view_matrix.
+static automap_view_size automap_get_view_size(const automap &am)
+{
+	const auto &view{am.automap_view.cv_bitmap};
+	const float half_width{view.bm_w / 2.f}, half_height{view.bm_h / 2.f}, zoom{f2fl(am.zoom)};
+	const float aspect{f2fl(grd_curscreen->sc_aspect) * half_height / half_width};
+	return {
+		half_width,
+		half_height,
+		half_width * std::min(aspect, 1.f) / zoom,
+		half_height / std::max(aspect, 1.f) / zoom,
+	};
+}
+
+// Right, up and forward distances from the camera.
+static std::array<float, 3> automap_camera_coordinates(const vms_matrix &orient, const vms_vector &camera, const vms_vector &pos)
+{
+	const float x{f2fl(pos.x) - f2fl(camera.x)}, y{f2fl(pos.y) - f2fl(camera.y)}, z{f2fl(pos.z) - f2fl(camera.z)};
+	const auto dot{[=](const vms_vector &v) { return x * f2fl(v.x) + y * f2fl(v.y) + z * f2fl(v.z); }};
+	return {{dot(orient.rvec), dot(orient.uvec), dot(orient.fvec)}};
+}
+
+static vms_vector automap_move_along(vms_vector pos, const vms_matrix &orient, const float right, const float up, const float forward)
+{
+	vm_vec_scale_add2(pos, orient.rvec, fl2f(right));
+	vm_vec_scale_add2(pos, orient.uvec, fl2f(up));
+	vm_vec_scale_add2(pos, orient.fvec, fl2f(forward));
+	return pos;
+}
+
+/* In free flight nothing tells how far away the touched part of the map is.
+ * Use the visible vertex closest to the fingers on the screen.
+ */
+static float automap_touched_depth(const automap &am, const automap_view_size &size, const float x, const float y)
+{
+	constexpr float min_depth{5};
+	float depth{f2fl(am.ZOOM_DEFAULT)}, best{INFINITY};
+	auto &vcvertptr{LevelSharedSegmentState.get_vertex_state().get_vertices().vcptr};
+	for (auto &e : unchecked_partial_range(am.edges.get(), am.end_valid_edges))
+	{
+		if (!(e.flags & EF_USED) || (e.flags & EF_TOO_FAR))
+			continue;
+		if ((e.flags & EF_FRONTIER) && !(e.flags & EF_SECRET) && e.color == am.wall_normal_color)
+			continue;
+		for (const auto v : e.verts)
+		{
+			const auto [right, up, forward]{automap_camera_coordinates(am.viewMatrix, am.view_position, *vcvertptr(v))};
+			if (forward < min_depth)
+				continue;
+			const float sx{right / forward * size.focus_x}, sy{up / forward * size.focus_y};
+			if (std::abs(sx) > size.half_width || std::abs(sy) > size.half_height)
+				continue;
+			if (const auto distance{std::hypot(sx - x, sy - y)}; distance < best)
+			{
+				best = distance;
+				depth = forward;
+			}
+		}
+	}
+	return depth;
+}
+
+static void automap_apply_touch(automap &am, const vms_matrix &plrorient, const vms_vector &plrpos)
+{
+	auto &touch{am.touch};
+#if DXX_USE_OGL
+	// Touches are dropped in VR, so the releases never arrive.
+	if (switch_vr_active())
+		touch.count = 0;
+#endif
+	if (!touch.count)
+		return;
+	using point = automap_touch::point;
+	const auto size{automap_get_view_size(am)};
+	const auto &view{am.automap_view.cv_bitmap};
+	// Pixels right and up from the centre of the map.
+	const auto to_view{[&](const point p) -> point {
+		return {p.x * SWIDTH - view.bm_x - size.half_width, view.bm_y + size.half_height - p.y * SHEIGHT};
+	}};
+	const auto two_fingers{touch.count == 2};
+	const auto &second{touch.fingers[two_fingers]};
+	const point from0{to_view(touch.fingers[0].applied)}, from1{to_view(second.applied)};
+	const point to0{to_view(touch.fingers[0].current)}, to1{to_view(second.current)};
+	const point from{(from0.x + from1.x) / 2, (from0.y + from1.y) / 2};
+	const point to{(to0.x + to1.x) / 2, (to0.y + to1.y) / 2};
+	float spread{1}, roll{0};
+	if (two_fingers)
+	{
+		const point a{from1.x - from0.x, from1.y - from0.y}, b{to1.x - to0.x, to1.y - to0.y};
+		const float from_distance{std::max(std::hypot(a.x, a.y), 1.f)}, to_distance{std::max(std::hypot(b.x, b.y), 1.f)};
+		spread = to_distance / from_distance;
+		// Counterclockwise on the screen.
+		roll = std::atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y);
+		if (touch.mode == automap_touch::gesture::undecided)
+		{
+			const float together{std::hypot(to.x - from.x, to.y - from.y)};
+			const float apart{std::max(std::abs(to_distance - from_distance), std::abs(roll) * from_distance) / 2};
+			if (std::max(together, apart) < SHEIGHT * .03f)
+				return;
+			touch.restart();
+			touch.mode = together > apart ? automap_touch::gesture::turning : automap_touch::gesture::attached;
+			touch.upside_down = fix_sincos(static_cast<fixang>(am.tangles.p)).cos < 0;
+			return;
+		}
+	}
+	if (from0.x == to0.x && from0.y == to0.y && from1.x == to1.x && from1.y == to1.y)
+		return;
+	for (auto &f : touch.fingers)
+		f.applied = f.current;
+
+	constexpr float radians_to_fixang{32768 / std::numbers::pi_v<float>};
+	const auto free_flight{PlayerCfg.AutomapFreeFlight};
+	const auto turning{touch.mode == automap_touch::gesture::turning};
+	// The full height of the screen is half a turn.
+	const float turn_right{(to.x - from.x) / SHEIGHT * 32768}, turn_up{(to.y - from.y) / SHEIGHT * 32768};
+	if (free_flight)
+	{
+		const auto camera{am.view_position};
+		if (!touch.anchor || automap_camera_coordinates(am.viewMatrix, camera, *touch.anchor)[2] < 1)
+		{
+			const auto depth{automap_touched_depth(am, size, from.x, from.y)};
+			touch.anchor = automap_move_along(camera, am.viewMatrix, from.x / size.focus_x * depth, from.y / size.focus_y * depth, depth);
+		}
+		const auto held{automap_camera_coordinates(am.viewMatrix, camera, *touch.anchor)};
+		vms_angvec turn{};
+		if (turning)
+		{
+			turn.p = std::lround(-turn_up);
+			turn.h = std::lround(turn_right);
+		}
+		else
+		{
+			turn.b = std::lround(-roll * radians_to_fixang);
+			// The sticks can move the camera at the same time.
+			touch.anchor = automap_move_along(camera, am.viewMatrix, from.x / size.focus_x * held[2], from.y / size.focus_y * held[2], held[2]);
+		}
+		am.viewMatrix = vm_matrix_x_matrix(am.viewMatrix, vm_angles_2_matrix(turn));
+		check_and_fix_matrix(am.viewMatrix);
+		vms_vector position;
+		if (turning)
+			// Turn about the held point, or the map would leave the screen.
+			position = automap_move_along(*touch.anchor, am.viewMatrix, -held[0], -held[1], -held[2]);
+		else
+		{
+			const float depth{std::clamp(held[2] / spread, std::min(held[2], 20.f), std::max(held[2], 5000.f))};
+			position = automap_move_along(*touch.anchor, am.viewMatrix, -to.x / size.focus_x * depth, -to.y / size.focus_y * depth, -depth);
+		}
+		constexpr fix bound{F1_0 * 32000};
+		am.view_position.x = std::clamp(position.x, -bound, bound);
+		am.view_position.y = std::clamp(position.y, -bound, bound);
+		am.view_position.z = std::clamp(position.z, -bound, bound);
+		return;
+	}
+	if (turning)
+	{
+		// The pitch and heading come before the bank, so undo the bank.
+		const auto [sinb, cosb]{fix_sincos(static_cast<fixang>(am.tangles.b))};
+		const float s{f2fl(sinb)}, c{f2fl(cosb)};
+		const float heading{turn_right * c - turn_up * s};
+		am.tangles.p -= std::lround(turn_right * s + turn_up * c);
+		am.tangles.h += std::lround(touch.upside_down ? -heading : heading);
+		vm_matrix_x_matrix(am.viewMatrix, plrorient, vm_angles_2_matrix(am.tangles));
+		return;
+	}
+	// Hold the point of the plane through the centre of the map.
+	const float depth{f2fl(am.viewDist)};
+	const auto held{automap_move_along(am.view_target, am.viewMatrix, from.x / size.focus_x * depth, from.y / size.focus_y * depth, 0)};
+	const float new_depth{std::clamp(depth / spread, 20.f * 5, 20.f * 100)};
+	am.viewDist = fl2f(new_depth);
+	am.tangles.b -= std::lround(roll * radians_to_fixang);
+	vm_matrix_x_matrix(am.viewMatrix, plrorient, vm_angles_2_matrix(am.tangles));
+	const auto target{automap_move_along(held, am.viewMatrix, -to.x / size.focus_x * new_depth, -to.y / size.focus_y * new_depth, 0)};
+	if (vm_vec_dist_quick(target, plrpos) <= i2f(1000))
+		am.view_target = target;
+}
+#endif
+
 #if defined(__SWITCH__) && DXX_USE_OGL
 /* In VR the map is drawn like the world, once for each eye, and the level
  * name goes onto the interface panel. The camera turns with the head, so
@@ -1393,12 +1651,6 @@ static window_event_result automap_key_command(const d_event &event, automap &am
 
 static window_event_result automap_process_input(const d_event &event, automap &am)
 {
-#ifdef __SWITCH__
-	/* A tap would act as the mouse button bound to fire and reset the view. */
-	if ((event.type == event_type::mouse_button_down || event.type == event_type::mouse_button_up || event.type == event_type::mouse_moved) &&
-		mouse_event_is_touch())
-		return window_event_result::handled;
-#endif
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
 #if DXX_BUILD_DESCENT == 2
 	if (switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_A) && switch_controller_take_minus_combo())
@@ -1450,15 +1702,34 @@ window_event_result automap::event_handler(const d_event &event)
 	switch (event.type)
 	{
 		case event_type::window_activated:
+#ifdef __SWITCH__
+			event_capture_game_touch(true);
+#endif
 			game_flush_inputs(controls);
 			event_toggle_focus(1);
 			key_toggle_repeat(1);
 			break;
 
 		case event_type::window_deactivated:
+#ifdef __SWITCH__
+			event_capture_game_touch(false);
+			touch.count = 0;
+#endif
 			event_toggle_focus(0);
 			key_toggle_repeat(1);
 			break;
+
+#ifdef __SWITCH__
+		case event_type::input_focus_lost:
+			touch.count = 0;
+			return window_event_result::ignored;
+
+		case event_type::touch_down:
+		case event_type::touch_moved:
+		case event_type::touch_up:
+			touch.handle_event(static_cast<const d_touch_event &>(event));
+			break;
+#endif
 
 #if SDL_MAJOR_VERSION == 2
 		case event_type::window_resize:
@@ -1490,6 +1761,9 @@ window_event_result automap::event_handler(const d_event &event)
 			{
 				auto &plrobj{get_local_plrobj()};
 				automap_apply_input(*this, plrobj.orient, plrobj.pos);
+#ifdef __SWITCH__
+				automap_apply_touch(*this, plrobj.orient, plrobj.pos);
+#endif
 			}
 #if DXX_USE_STEREOSCOPIC_RENDER
 			if (VR_stereo != StereoFormat::None) {
