@@ -216,6 +216,19 @@ sleep 0.15
 xdotool keyup F2 keyup Alt_L
 ```
 
+### Touchscreen input
+
+Without `--enable-mouse`, headless Ryujinx turns the host left mouse button into a single touch. Add `--disable-docked-mode` to match handheld play. Ryujinx learns the window size only from a resize event, so resize the window once after the game appears. Without the resize, no touch reaches the game or its coordinates are wrong.
+
+```sh
+xdotool windowsize "$win" 1290 730; sleep 0.6
+xdotool windowsize "$win" 1280 720; sleep 0.6
+xdotool mousemove --window "$win" 560 366 mousedown 1; sleep 0.15
+xdotool mouseup 1
+```
+
+With `-debug`, `gamelog.txt` shows a menu touch as `Sending event EVENT_MOUSE_BUTTON_DOWN` with its coordinates. Two-finger input needs a console.
+
 ## Capture output and restart
 
 Take screenshots by window ID so other desktops and windows stay out of the capture. For comparisons, keep the Xvfb size, emulator scaling and game settings the same. Record video from the same ID when timing or motion matters.

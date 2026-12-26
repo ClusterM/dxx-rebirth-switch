@@ -45,6 +45,9 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "player.h"
 #include "bm.h"
 #include "key.h"
+#ifdef __SWITCH__
+#include "mouse.h"
+#endif
 #include "newmenu.h"
 #include "textures.h"
 #include "hudmsg.h"
@@ -1390,6 +1393,12 @@ static window_event_result automap_key_command(const d_event &event, automap &am
 
 static window_event_result automap_process_input(const d_event &event, automap &am)
 {
+#ifdef __SWITCH__
+	/* A tap would act as the mouse button bound to fire and reset the view. */
+	if ((event.type == event_type::mouse_button_down || event.type == event_type::mouse_button_up || event.type == event_type::mouse_moved) &&
+		mouse_event_is_touch())
+		return window_event_result::handled;
+#endif
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
 #if DXX_BUILD_DESCENT == 2
 	if (switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_A) && switch_controller_take_minus_combo())

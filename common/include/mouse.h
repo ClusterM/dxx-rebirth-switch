@@ -68,6 +68,15 @@ void mouse_disable_cursor();
 window_event_result mouse_button_handler(const SDL_MouseButtonEvent *mbe);
 window_event_result mouse_motion_handler(const SDL_MouseMotionEvent *mme);
 void mouse_cursor_autohide();
+#ifdef __SWITCH__
+// Whether the current mouse event was emulated from the touchscreen.
+[[nodiscard]]
+bool mouse_event_is_touch();
+// Move the pointer without an event. The next event overrides it.
+void mouse_set_pos(int x, int y);
+[[nodiscard]]
+bool mouse_outside(int x, int y, int width, int height);
+#endif
 
 class d_event_mousebutton : public d_event
 {

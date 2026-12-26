@@ -41,6 +41,9 @@ struct mouseinfo : flushable_mouseinfo
 	int    cursor_enabled;
 	fix64  cursor_time;
 	enumerated_array<fix64, MOUSE_MAX_BUTTONS, mbtn> time_lastpressed;
+#ifdef __SWITCH__
+	bool touch;
+#endif
 };
 
 static mouseinfo Mouse;
@@ -142,6 +145,9 @@ window_event_result mouse_button_handler(const SDL_MouseButtonEvent *const mbe)
 	const auto mbe_state = mbe->state;
 	Mouse.cursor_time = now;
 #if defined(__SWITCH__) && SDL_MAJOR_VERSION == 2
+	Mouse.touch = mbe->which == SDL_TOUCH_MOUSEID;
+	if (Mouse.touch)
+		Mouse.cursor_time = {};	// No pointer under the finger.
 	Mouse.x = mbe->x;
 	Mouse.y = mbe->y;
 #endif
@@ -166,6 +172,9 @@ window_event_result mouse_motion_handler(const SDL_MouseMotionEvent *const mme)
 #if defined(__SWITCH__) && SDL_MAJOR_VERSION == 2
 	// SDL scales absolute event coordinates to the renderer's logical
 	// viewport. Keep raw relative movement for flight controls below.
+	Mouse.touch = mme->which == SDL_TOUCH_MOUSEID;
+	if (Mouse.touch)
+		Mouse.cursor_time = {};	// No pointer under the finger.
 	Mouse.x = mme->x;
 	Mouse.y = mme->y;
 #else
@@ -212,6 +221,25 @@ std::tuple<int, int, int> mouse_get_pos()
 #endif
 	return {Mouse.x, Mouse.y, Mouse.z};
 }
+
+#ifdef __SWITCH__
+bool mouse_event_is_touch()
+{
+	return Mouse.touch;
+}
+
+void mouse_set_pos(const int x, const int y)
+{
+	Mouse.x = x;
+	Mouse.y = y;
+}
+
+bool mouse_outside(const int x, const int y, const int width, const int height)
+{
+	const auto [mx, my, mz] = mouse_get_pos();
+	return mx < x || my < y || mx >= x + width || my >= y + height;
+}
+#endif
 
 window_event_result mouse_in_window(window *wind)
 {

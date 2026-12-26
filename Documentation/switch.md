@@ -103,9 +103,11 @@ You cannot remap **−**. If a pilot from an older version does not use the Swit
 
 | Control | Action |
 | --- | --- |
-| **D-pad** or left stick | Move the selection |
+| **D-pad** or either stick | Move the selection |
 | **A** | Confirm |
 | **B** | Go back |
+
+In handheld mode, you can also use the touchscreen. Tap an item to select it, drag to scroll or to move a slider, and tap outside the menu to go back.
 
 #### Any text field
 

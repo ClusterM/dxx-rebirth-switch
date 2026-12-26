@@ -191,6 +191,46 @@ static bool switch_touch_ignored()
 	return false;
 #endif
 }
+
+/* Outside the game window, the first finger acts as a mouse. SDL's own touch
+ * emulation is not used, so its events are dropped in process_event_batch.
+ */
+static window_event_result switch_touch_mouse_event(const SDL_TouchFingerEvent &finger)
+{
+	static bool tracking;
+	static SDL_FingerID tracked_finger;
+	if (finger.type == SDL_FINGERDOWN)
+	{
+		// event_flush can drop a release, so a lone finger always takes over.
+		if (tracking && SDL_GetNumTouchFingers(finger.touchId) > 1)
+			return window_event_result::ignored;
+		tracking = true;
+		tracked_finger = finger.fingerId;
+	}
+	else if (!tracking || tracked_finger != finger.fingerId)
+		return window_event_result::ignored;
+	const auto released = finger.type == SDL_FINGERUP;
+	if (released)
+		tracking = false;
+	const int x = finger.x * SWIDTH, y = finger.y * SHEIGHT;
+	if (finger.type == SDL_FINGERMOTION)
+	{
+		SDL_MouseMotionEvent motion{};
+		motion.type = SDL_MOUSEMOTION;
+		motion.which = SDL_TOUCH_MOUSEID;
+		motion.x = x;
+		motion.y = y;
+		return mouse_motion_handler(&motion);
+	}
+	SDL_MouseButtonEvent button{};
+	button.type = released ? SDL_MOUSEBUTTONUP : SDL_MOUSEBUTTONDOWN;
+	button.which = SDL_TOUCH_MOUSEID;
+	button.button = SDL_BUTTON_LEFT;
+	button.state = released ? SDL_RELEASED : SDL_PRESSED;
+	button.x = x;
+	button.y = y;
+	return mouse_button_handler(&button);
+}
 #endif
 
 void event_poll_state::process_event_batch(const std::ranges::subrange<const SDL_Event *> events)
@@ -216,7 +256,7 @@ void event_poll_state::process_event_batch(const std::ranges::subrange<const SDL
 			case SDL_MOUSEBUTTONDOWN:
 			case SDL_MOUSEBUTTONUP:
 #ifdef __SWITCH__
-				if ((capture_game_touch || switch_touch_ignored()) && event.button.which == SDL_TOUCH_MOUSEID)
+				if (event.button.which == SDL_TOUCH_MOUSEID)
 					continue;
 #endif
 				if (CGameArg.CtlNoMouse)
@@ -225,7 +265,7 @@ void event_poll_state::process_event_batch(const std::ranges::subrange<const SDL
 				break;
 			case SDL_MOUSEMOTION:
 #ifdef __SWITCH__
-				if ((capture_game_touch || switch_touch_ignored()) && event.motion.which == SDL_TOUCH_MOUSEID)
+				if (event.motion.which == SDL_TOUCH_MOUSEID)
 					continue;
 #endif
 				if (CGameArg.CtlNoMouse)
@@ -237,8 +277,13 @@ void event_poll_state::process_event_batch(const std::ranges::subrange<const SDL
 			case SDL_FINGERMOTION:
 			case SDL_FINGERUP:
 			{
-				if (!capture_game_touch || event.tfinger.touchId == SDL_MOUSE_TOUCHID || switch_touch_ignored())
+				if (event.tfinger.touchId == SDL_MOUSE_TOUCHID || switch_touch_ignored())
 					continue;
+				if (!capture_game_touch)
+				{
+					result = switch_touch_mouse_event(event.tfinger);
+					break;
+				}
 				const auto type = event.type == SDL_FINGERDOWN ? event_type::touch_down
 					: event.type == SDL_FINGERUP ? event_type::touch_up : event_type::touch_moved;
 				const auto [x, y] =
