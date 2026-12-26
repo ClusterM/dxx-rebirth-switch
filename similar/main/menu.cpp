@@ -2250,16 +2250,18 @@ struct vr_settings_menu_items
 	void update_recline_label()
 	{
 		const int angle = PlayerCfg.VRKitCalibration.head_tracking_recline;
-		snprintf(recline_label.data(), recline_label.size(), "Seat recline: %d deg", angle);
+		snprintf(recline_label.data(), recline_label.size(), "Seat recline: %d", angle);
 	}
 
 	void update_auto_center_label()
 	{
 		const unsigned speed = PlayerCfg.VRKitCalibration.head_tracking_auto_center;
+		// The menu width is fixed when it opens. The trailing spaces leave
+		// room for a longer value.
 		if (speed)
-			snprintf(auto_center_label.data(), auto_center_label.size(), "Auto-center: %u deg/min", speed);
+			snprintf(auto_center_label.data(), auto_center_label.size(), "Auto-center: %u   ", speed);
 		else
-			snprintf(auto_center_label.data(), auto_center_label.size(), "Auto-center: off");
+			snprintf(auto_center_label.data(), auto_center_label.size(), "Auto-center: off   ");
 	}
 };
 
