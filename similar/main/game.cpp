@@ -1908,6 +1908,8 @@ window_event_result game_window::event_handler(const d_event &event)
 				if (!wheel_pause)
 					return std::max(window_event_result::handled, ReadControls(LevelSharedRobotInfoState, event, Controls));
 			}
+			else if (event.type == event_type::touch_down && Endlevel_sequence != endlevel_sequence::off)
+				return ReadControls(LevelSharedRobotInfoState, event, Controls);
 			return window_event_result::handled;
 #endif
 #if DXX_MAX_BUTTONS_PER_JOYSTICK

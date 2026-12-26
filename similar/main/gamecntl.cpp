@@ -2409,6 +2409,11 @@ window_event_result ReadControls(const d_level_shared_robot_info_state &LevelSha
 
 	Player_fired_laser_this_frame=object_none;
 
+#ifdef __SWITCH__
+	// A tap skips the escape sequence.
+	if (event.type == event_type::touch_down && Endlevel_sequence != endlevel_sequence::off)
+		return HandleEndlevelKey(KEY_ESC);
+#endif
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
 	if (event.type == event_type::joystick_button_down)
 	{

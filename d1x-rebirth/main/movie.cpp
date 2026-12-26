@@ -294,6 +294,13 @@ window_event_result movie::event_handler(const d_event &event)
 			MVE_rmHoldMovie();
 			break;
 
+#ifdef __SWITCH__
+		case event_type::mouse_button_down:
+			if (mouse_event_is_touch())
+				return window_event_result::close;
+			break;
+#endif
+
 		case event_type::key_command:
 			{
 				const auto key{event_key_get(event)};

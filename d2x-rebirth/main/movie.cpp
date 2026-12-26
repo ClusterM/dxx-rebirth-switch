@@ -347,6 +347,13 @@ window_event_result movie::event_handler(const d_event &event)
 			MVE_rmHoldMovie();
 			break;
 
+#ifdef __SWITCH__
+		case event_type::mouse_button_down:
+			if (mouse_event_is_touch())
+				return window_event_result::close;
+			break;
+#endif
+
 #if DXX_MAX_BUTTONS_PER_JOYSTICK
 		case event_type::joystick_button_down:
 		{
