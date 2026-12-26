@@ -214,6 +214,9 @@ struct kc_menu : window
 	uint8_t changing{0};
 	ubyte	q_fade_i;	// for flashing the question mark
 	uint8_t mouse_state{0};
+#ifdef __SWITCH__
+	bool touch_outside{};	// A finger went down outside the frame.
+#endif
 	std::array<int, 3>	old_maxis;
 #if DXX_MAX_AXES_PER_JOYSTICK
 	std::array<int, JOY_MAX_AXES>	old_jaxis{};
@@ -1363,6 +1366,21 @@ window_event_result kc_menu::event_handler(const d_event &event)
 			break;
 		case event_type::mouse_button_down:
 		case event_type::mouse_button_up:
+#ifdef __SWITCH__
+			if (mouse_event_is_touch())
+			{
+				// A tap outside the frame goes back.
+				auto &bitmap = w_canv.cv_bitmap;
+				const bool outside = mouse_outside(bitmap.bm_x - BORDERX, bitmap.bm_y - BORDERY,
+					bitmap.bm_w + 2 * BORDERX, bitmap.bm_h + 2 * BORDERY);
+				if (event.type == event_type::mouse_button_down)
+					touch_outside = outside;
+				else if (std::exchange(touch_outside, false) && outside)
+					return event_keycommand_send(KEY_ESC);
+				if (outside)
+					return window_event_result::handled;
+			}
+#endif
 			if (changing && items[citem].type == kc_type::mouse_button && event.type == event_type::mouse_button_up)
 			{
 				kc_change_mousebutton(*this, event, mitems[citem]);

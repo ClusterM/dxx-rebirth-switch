@@ -58,6 +58,8 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
 #include <algorithm>
 #include <charconv>
+#include <cmath>
+#include <optional>
 extern "C" {
 #include <switch/applets/swkbd.h>
 }
@@ -624,7 +626,8 @@ static bool switch_menu_can_edit(newmenu_item &item)
 		item.type == nm_type::number || (item.type == nm_type::slider && item.slider().switch_level_input);
 }
 
-static window_event_result switch_edit_menu_item(newmenu &menu, newmenu_item &item)
+// Returns whether the player entered a valid value.
+static bool switch_edit_menu_item(newmenu &menu, newmenu_item &item)
 {
 	if (const auto input = item.input_or_menu())
 	{
@@ -632,7 +635,7 @@ static window_event_result switch_edit_menu_item(newmenu &menu, newmenu_item &it
 		const bool digits_only = allowed_chars && !std::strcmp(allowed_chars, "09");
 		auto result = switch_keyboard_edit(item.text, input->text_len, digits_only);
 		if (!result)
-			return window_event_result::handled;
+			return false;
 		std::size_t length = 0;
 		for (auto c : *result)
 		{
@@ -642,7 +645,7 @@ static window_event_result switch_edit_menu_item(newmenu &menu, newmenu_item &it
 		item.text[length] = 0;
 		item.value = length;
 		if (item.type == nm_type::input_menu)
-			return window_event_result::handled;
+			return true;
 	}
 	else
 	{
@@ -652,19 +655,19 @@ static window_event_result switch_edit_menu_item(newmenu &menu, newmenu_item &it
 		const auto limit = std::to_string(number->max_value + bias).size();
 		const auto result = switch_keyboard_edit(initial.c_str(), limit, true);
 		if (!result)
-			return window_event_result::handled;
+			return false;
 		int value;
 		const auto end = result->data() + result->size();
 		const auto parsed = std::from_chars(result->data(), end, value);
 		if (parsed.ec != std::errc{} || parsed.ptr != end || value < number->min_value + bias || value > number->max_value + bias)
 		{
 			nm_messagebox(menu_title{nullptr}, {TXT_OK}, "Enter a number from %d to %d.", number->min_value + bias, number->max_value + bias);
-			return window_event_result::handled;
+			return false;
 		}
 		item.value = value - bias;
 	}
 	menu.event_handler(d_change_event{menu.citem});
-	return window_event_result::handled;
+	return true;
 }
 #endif
 
@@ -1812,16 +1815,247 @@ void newmenu_layout::create_structure()
 
 }
 
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+namespace {
+
+// The selectable item under the finger, or -1.
+static int newmenu_touched_item(const newmenu &menu)
+{
+	if (menu.all_text)
+		return -1;
+	auto &canvas = menu.w_canv;
+	const auto [mx, my, mz] = mouse_get_pos();
+	const int scrolled_height = static_cast<int>(LINE_SPACING(*canvas.cv_font, *GAME_FONT)) * menu.scroll_offset;
+	for (int i = menu.scroll_offset; i < menu.max_displayable + menu.scroll_offset; ++i)
+	{
+		// The same area as in newmenu_mouse.
+		auto &item = *std::next(menu.items.begin(), i);
+		const int x2 = canvas.cv_bitmap.bm_x + item.x + item.w;
+		const int x1 = canvas.cv_bitmap.bm_x + item.x - FSPACX(13);
+		const int y1 = canvas.cv_bitmap.bm_y + item.y - scrolled_height;
+		if (mx > x1 && mx < x2 && my > y1 && my < y1 + item.h)
+			return item.type == nm_type::text ? -1 : i;
+	}
+	return -1;
+}
+
+// Select an item like the arrow keys do, including the end of any text entry.
+static void newmenu_touch_select(newmenu &menu, const int index)
+{
+	if (index == menu.citem)
+		return;
+	if (menu.citem >= 0)
+		if (auto &old = *std::next(menu.items.begin(), menu.citem); old.type == nm_type::input_menu)
+		{
+			auto &im = old.imenu();
+			im.group = 0;
+			old.value = -1;
+			strcpy(old.text, im.saved_text);
+		}
+	menu.citem = index;
+	if (auto &item = *std::next(menu.items.begin(), index); item.type == nm_type::input)
+		item.value = -1;
+}
+
+/* The first and last pointer positions on the bar of a slider that select a
+ * value, or nothing for other items.
+ */
+static std::optional<std::pair<int, int>> newmenu_slider_range(newmenu &menu, newmenu_item &item)
+{
+	if (item.type != nm_type::slider)
+		return std::nullopt;
+	auto &slider = item.slider();
+	const char *const bar = strchr(slider.saved_text.data(), '\t');
+	if (!bar)
+		return std::nullopt;
+	auto &canvas = menu.w_canv;
+	auto &font = *canvas.cv_font;
+	const int width = gr_get_string_size(font, bar + 1).width;
+	const int left = gr_get_string_size(font, SLIDER_LEFT).width;
+	const int right = gr_get_string_size(font, SLIDER_RIGHT).width;
+	const int positions = slider.max_value - slider.min_value + 1;
+	const int step = (width - left - right) / positions;
+	const int x1 = canvas.cv_bitmap.bm_x + item.x + item.w - width;
+	if (step < 1)
+		return std::nullopt;
+	return std::pair{x1 + 1, x1 + std::min(width - left, left + step * positions) - 1};
+}
+
+// Keep the pointer inside the bar so that both ends are easy to reach.
+static void newmenu_touch_slide(newmenu &menu, const std::pair<int, int> &range)
+{
+	const auto [mx, my, mz] = mouse_get_pos();
+	mouse_set_pos(std::clamp(mx, range.first, range.second), menu.touch.start_y);
+	menu.mouse_state = 1;
+	newmenu_mouse(d_event{event_type::mouse_moved}, &menu, mbtn::left);
+}
+
+static void newmenu_touch_scroll(newmenu &menu, const int offset)
+{
+	if (offset == menu.scroll_offset)
+		return;
+	menu.scroll_offset = offset;
+	menu.touch.scrolled = true;
+	if (menu.all_text)
+		return;
+	// Keep the selection visible.
+	const int last = offset + menu.max_displayable - 1;
+	const int step = menu.citem < offset ? 1 : -1;
+	for (int i = std::clamp(menu.citem, offset, last); i >= offset && i <= last; i += step)
+		if (std::next(menu.items.begin(), i)->type != nm_type::text)
+		{
+			newmenu_touch_select(menu, i);
+			break;
+		}
+}
+
+static window_event_result newmenu_tap(newmenu &menu)
+{
+	const auto exists = menu.track();
+	const int index = newmenu_touched_item(menu);
+	const bool only_item = std::ranges::count_if(menu.items, [](const newmenu_item &i) { return i.type != nm_type::text; }) == 1;
+	if (index >= 0)
+		if (const auto range = newmenu_slider_range(menu, *std::next(menu.items.begin(), index)))
+		{
+			const auto [mx, my, mz] = mouse_get_pos();
+			// A tap on the label confirms a dialog that only has this slider,
+			// such as the level selection.  Otherwise it changes nothing.
+			if (only_item && mx < range->first)
+				return event_keycommand_send(KEY_ENTER);
+			mouse_set_pos(std::min(mx, range->second), my);
+		}
+	// Click like the mouse.  A press also handles the scroll arrows.
+	menu.mouse_state = 1;
+	newmenu_mouse(d_event_mousebutton{event_type::mouse_button_down, mbtn::left}, &menu, mbtn::left);
+	if (!*exists)
+		return window_event_result::deleted;
+	menu.mouse_state = 0;
+	if (index < 0 || index != menu.citem)
+		return window_event_result::handled;
+	auto &item = *std::next(menu.items.begin(), index);
+	const auto type = item.type;
+	if (const auto r = newmenu_mouse(d_event_mousebutton{event_type::mouse_button_up, mbtn::left}, &menu, mbtn::left); r != window_event_result::ignored)
+		return r;
+	if (type != nm_type::input && type != nm_type::input_menu && type != nm_type::number)
+		return window_event_result::handled;
+
+	const bool accepted = switch_edit_menu_item(menu, item);
+	if (!*exists)
+		return window_event_result::deleted;
+	// Finish the text entry of a saved game slot in either case.
+	if (type == nm_type::input_menu)
+		return event_keycommand_send(accepted ? KEY_ENTER : KEY_ESC);
+	// Confirm a dialog that only asks for this text.
+	if (accepted && type == nm_type::input && only_item)
+		return event_keycommand_send(KEY_ENTER);
+	return window_event_result::handled;
+}
+
+/* Touch input arrives as emulated mouse events.  Returns nothing for events
+ * that the menu should handle as usual.
+ */
+static std::optional<window_event_result> newmenu_touch(newmenu &menu, const d_event &event)
+{
+	using phase = switch_menu_touch::phase;
+	auto &touch = menu.touch;
+	switch (event.type)
+	{
+		case event_type::window_deactivated:
+			touch.state = phase::none;
+			return std::nullopt;
+		case event_type::key_command:
+			if (std::exchange(touch.scrolled, false) && !menu.all_text)
+			{
+				const int nitems = menu.items.size();
+				while (menu.citem + 4 >= menu.max_on_menu + menu.scroll_offset && menu.max_on_menu + menu.scroll_offset < nitems)
+					++menu.scroll_offset;
+				while (menu.citem - 4 < menu.scroll_offset && menu.scroll_offset > 0)
+					--menu.scroll_offset;
+			}
+			return std::nullopt;
+		case event_type::mouse_button_down:
+		case event_type::mouse_button_up:
+		case event_type::mouse_moved:
+			if (mouse_event_is_touch())
+				break;
+			[[fallthrough]];
+		default:
+			return std::nullopt;
+	}
+
+	auto &bitmap = menu.w_canv.cv_bitmap;
+	const auto [mx, my, mz] = mouse_get_pos();
+	const int arrow_margin = menu.is_scroll_box ? static_cast<int>(FSPACX(5)) : 0;
+	const bool outside = mouse_outside(bitmap.bm_x - arrow_margin, bitmap.bm_y, bitmap.bm_w + arrow_margin, bitmap.bm_h);
+	if (event.type == event_type::mouse_button_down)
+	{
+		touch.state = outside ? phase::outside : phase::pressed;
+		touch.start_x = mx;
+		touch.start_y = my;
+		touch.start_offset = menu.scroll_offset;
+		if (!outside)
+			if (const int index = newmenu_touched_item(menu); index >= 0)
+				newmenu_touch_select(menu, index);
+		return window_event_result::handled;
+	}
+	if (event.type == event_type::mouse_button_up)
+	{
+		menu.mouse_state = 0;
+		const auto state = std::exchange(touch.state, phase::none);
+		if (state == phase::outside && outside)
+			return event_keycommand_send(KEY_ESC);
+		if (state == phase::pressed)
+			return newmenu_tap(menu);
+		return window_event_result::handled;
+	}
+
+	const float line_spacing = std::max(1.f, LINE_SPACING(*menu.w_canv.cv_font, *GAME_FONT));
+	const auto slider_range = [&]() -> std::optional<std::pair<int, int>> {
+		if (menu.all_text || menu.citem < 0)
+			return std::nullopt;
+		return newmenu_slider_range(menu, *std::next(menu.items.begin(), menu.citem));
+	};
+	if (touch.state == phase::pressed)
+	{
+		const int dx = std::abs(mx - touch.start_x), dy = std::abs(my - touch.start_y);
+		if (dy > line_spacing / 2 && dy >= dx)
+			touch.state = menu.is_scroll_box ? phase::scrolling : phase::canceled;
+		else if (dx > line_spacing / 2)
+		{
+			// Only a finger that started on the bar of the selected slider moves it.
+			mouse_set_pos(touch.start_x, touch.start_y);
+			const bool on_selected = newmenu_touched_item(menu) == menu.citem;
+			mouse_set_pos(mx, my);
+			if (const auto range = slider_range(); on_selected && range && touch.start_x >= range->first)
+				touch.state = phase::sliding;
+		}
+	}
+	if (touch.state == phase::sliding)
+	{
+		if (const auto range = slider_range())
+			newmenu_touch_slide(menu, *range);
+	}
+	else if (touch.state == phase::scrolling)
+		newmenu_touch_scroll(menu, std::clamp<int>(touch.start_offset + std::lround((touch.start_y - my) / line_spacing),
+			0, menu.items.size() - menu.max_displayable));
+	return window_event_result::handled;
+}
+
+}
+#endif
+
 window_event_result newmenu::event_handler(const d_event &event)
 {
 #if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+	if (const auto result = newmenu_touch(*this, event))
+		return *result;
 	if (switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_START))
 	{
 		if (citem >= 0 && window_get_front() == this)
 		{
 			auto &item = items[citem];
 			if (switch_menu_can_edit(item))
-				return switch_edit_menu_item(*this, item);
+				switch_edit_menu_item(*this, item);
 		}
 		return window_event_result::handled;
 	}
@@ -2368,11 +2602,80 @@ static window_event_result listbox_draw(listbox *lb)
 
 }
 
+#ifdef __SWITCH__
+namespace {
+
+// The same rules as in newmenu_touch.
+static std::optional<window_event_result> listbox_touch(listbox &lb, const d_event &event)
+{
+	using phase = switch_menu_touch::phase;
+	auto &touch = lb.touch;
+	switch (event.type)
+	{
+		case event_type::window_deactivated:
+			touch.state = phase::none;
+			return std::nullopt;
+		case event_type::mouse_button_down:
+		case event_type::mouse_button_up:
+		case event_type::mouse_moved:
+			if (mouse_event_is_touch())
+				break;
+			[[fallthrough]];
+		default:
+			return std::nullopt;
+	}
+
+	const auto [mx, my, mz] = mouse_get_pos();
+	const int border_x = BORDERX, border_y = BORDERY;
+	const bool outside = mouse_outside(lb.box_x - border_x, lb.box_y - lb.title_height - border_y,
+		lb.box_w + 2 * border_x, lb.height + lb.title_height + 2 * border_y);
+	const float line_spacing = std::max(1.f, LINE_SPACING(*MEDIUM3_FONT, *GAME_FONT));
+	const int nitems = lb.nitems, rows = lb.items_on_screen;
+	if (event.type == event_type::mouse_button_down)
+	{
+		touch.state = outside ? phase::outside : phase::pressed;
+		touch.start_x = mx;
+		touch.start_y = my;
+		touch.start_offset = lb.first_item;
+		if (!outside)
+		{
+			lb.mouse_state = 1;
+			listbox_mouse(event, &lb, mbtn::left);	// Only selects the item.
+			lb.mouse_state = 0;
+		}
+		return window_event_result::handled;
+	}
+	if (event.type == event_type::mouse_button_up)
+	{
+		const auto state = std::exchange(touch.state, phase::none);
+		if (state == phase::outside && outside)
+			return event_keycommand_send(KEY_ESC);
+		if (state == phase::pressed && nitems)
+			return listbox_mouse(event, &lb, mbtn::left);
+		return window_event_result::handled;
+	}
+	if (touch.state == phase::pressed && std::abs(my - touch.start_y) > line_spacing / 2)
+		touch.state = nitems > rows ? phase::scrolling : phase::canceled;
+	if (touch.state == phase::scrolling)
+	{
+		lb.first_item = std::clamp<int>(touch.start_offset + std::lround((touch.start_y - my) / line_spacing), 0, nitems - rows);
+		lb.citem = std::clamp(lb.citem, lb.first_item, lb.first_item + rows - 1);
+	}
+	return window_event_result::handled;
+}
+
+}
+#endif
+
 window_event_result listbox::event_handler(const d_event &event)
 {
 	if (const auto rval = callback_handler(event, window_event_result::ignored); rval != window_event_result::ignored)
 		return rval;		// event handled
 
+#ifdef __SWITCH__
+	if (const auto result = listbox_touch(*this, event))
+		return *result;
+#endif
 #if DXX_MAX_BUTTONS_PER_JOYSTICK
 	if (joy_translate_menu_key(event))
 		return window_event_result::handled;

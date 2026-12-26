@@ -366,6 +366,25 @@ struct newmenu_layout
 	void create_structure();
 };
 
+#ifdef __SWITCH__
+// The finger that a menu or a listbox follows.
+struct switch_menu_touch
+{
+	enum class phase : uint8_t
+	{
+		none,
+		outside,	// Down outside the window: a tap there goes back.
+		pressed,	// Down inside, a release is a click.
+		sliding,	// Moving a slider.
+		scrolling,
+		canceled,	// Moved too far to be a click.
+	};
+	phase state{};
+	bool scrolled{};	// Arrow keys restore the usual scroll margin.
+	int start_x{}, start_y{}, start_offset{};
+};
+#endif
+
 struct newmenu : newmenu_layout, window, mixin_trackable_window
 {
 	using subfunction_type = int(*)(newmenu *menu, const d_event &event, void *userdata);
@@ -378,6 +397,7 @@ struct newmenu : newmenu_layout, window, mixin_trackable_window
 	bool enter_changes_radio_or_check{false};
 	// Send newmenu_changed for a radio button that is already selected, too.
 	bool radio_can_be_reselected{false};
+	switch_menu_touch touch;
 #endif
 	virtual window_event_result event_handler(const d_event &) override;
 	static int process_until_closed(newmenu *);
@@ -587,6 +607,9 @@ struct listbox : listbox_layout, window
 	listbox(int citem, unsigned nitems, const char **item, menu_title title, grs_canvas &canvas, uint8_t allow_abort_flag);
 	const uint8_t allow_abort_flag;
 	uint8_t mouse_state{0};
+#ifdef __SWITCH__
+	switch_menu_touch touch;
+#endif
 	marquee::ptr marquee;
 	virtual window_event_result event_handler(const d_event &) override;
 	virtual window_event_result callback_handler(const d_event &, window_event_result default_return_value) = 0;

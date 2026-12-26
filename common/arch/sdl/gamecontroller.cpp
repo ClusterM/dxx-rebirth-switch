@@ -185,7 +185,16 @@ constexpr std::array<char, 3> gc_axis_name(const SDL_GameControllerAxis axis)
 
 #if DXX_MAX_BUTTONS_PER_JOYSTICK
 constexpr auto gc_key_map{[]() {
+#ifdef __SWITCH__
+	std::array<unsigned, 1 + (GC_AXIS_BUTTON_START + (SDL_CONTROLLER_AXIS_RIGHTY * 2) + 1)> gc_key_map{};
+	// The right stick navigates like the left one, for playing with one hand.
+	gc_key_map[GC_AXIS_BUTTON_START + (SDL_CONTROLLER_AXIS_RIGHTX * 2)] = KEY_RIGHT;
+	gc_key_map[GC_AXIS_BUTTON_START + (SDL_CONTROLLER_AXIS_RIGHTX * 2) + 1] = KEY_LEFT;
+	gc_key_map[GC_AXIS_BUTTON_START + (SDL_CONTROLLER_AXIS_RIGHTY * 2)] = KEY_DOWN;
+	gc_key_map[GC_AXIS_BUTTON_START + (SDL_CONTROLLER_AXIS_RIGHTY * 2) + 1] = KEY_UP;
+#else
 	std::array<unsigned, 1 + (GC_AXIS_BUTTON_START + (SDL_CONTROLLER_AXIS_LEFTY * 2) + 1)> gc_key_map{};
+#endif
 	// Standard menu key mappings using GameController button names
 	gc_key_map[SDL_CONTROLLER_BUTTON_A] = KEY_ENTER;
 	gc_key_map[SDL_CONTROLLER_BUTTON_B] = KEY_ESC;
@@ -734,9 +743,10 @@ bool switch_controller_button_held(const SDL_GameControllerButton button)
 
 bool switch_controller_horizontal_held(const bool left)
 {
-	const auto x = apply_deadzone(gc_axis_values[SDL_CONTROLLER_AXIS_LEFTX], gc_axis_button_deadzone);
-	return left ? x < 0 || switch_controller_button_held(SDL_CONTROLLER_BUTTON_DPAD_LEFT)
-		: x > 0 || switch_controller_button_held(SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
+	for (const auto axis : {SDL_CONTROLLER_AXIS_LEFTX, SDL_CONTROLLER_AXIS_RIGHTX})
+		if (const auto x = apply_deadzone(gc_axis_values[axis], gc_axis_button_deadzone); left ? x < 0 : x > 0)
+			return true;
+	return switch_controller_button_held(left ? SDL_CONTROLLER_BUTTON_DPAD_LEFT : SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
 }
 
 std::array<int, 4> switch_controller_stick_axes()
