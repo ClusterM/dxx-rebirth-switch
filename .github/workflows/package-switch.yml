@@ -40,7 +40,7 @@ jobs:
           # The SD package uses the FreePats example config and license files.
           apt-get install -y --no-install-recommends \
             -o 'Dpkg::Options::=--path-include=/usr/share/doc/freepats/*' \
-            scons imagemagick freepats
+            scons freepats
 
       - name: Build both NROs
         run: |

@@ -5,7 +5,7 @@ Update these notes as information appears or changes during development.
 The port ships as two separate Homebrew Menu applications: `d1x-rebirth.nro` for Descent and `d2x-rebirth.nro` for Descent II. It supports single-player and multiplayer games with a Switch controller. A USB keyboard and mouse work while a controller is connected. Music plays through MIDI. Run the commands below from the repository root. User guide: [Documentation/switch.md](Documentation/switch.md). Talk to the user in Russian; write code and comments in English.
 
 ## Building
-On this machine devkitPro is installed in `/opt/devkitpro`. The main entry point is `scripts/switch/build.sh`: it runs SCons with `host_platform=switch`, devkitA64 and the static Switch portlibs, then builds the NROs with Homebrew Menu metadata and icons. The PNG from each game directory is converted to a 256×256 JPEG in the build directory. Do not substitute Linux libraries. If dependencies are missing, install Switch packages with `sudo dkp-pacman` and the host tools `scons`, `imagemagick` and `freepats` with `apt`.
+On this machine devkitPro is installed in `/opt/devkitpro`. The main entry point is `scripts/switch/build.sh`: it runs SCons with `host_platform=switch`, devkitA64 and the static Switch portlibs, then builds the NROs with Homebrew Menu metadata and icons. The icon is `d1x-rebirth-switch.jpg` or `d2x-rebirth-switch.jpg` in the game directory: a 256×256 baseline JPEG without EXIF, embedded as is. Do not substitute Linux libraries. If dependencies are missing, install Switch packages with `sudo dkp-pacman` and the host tools `scons` and `freepats` with `apt`.
 
 ```sh
 bash scripts/switch/build.sh

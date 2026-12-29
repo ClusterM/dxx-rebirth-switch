@@ -5700,20 +5700,14 @@ class DXXProgram(DXXCommon):
 		if user_settings.register_compile_target:
 			exe_target = self._register_program(exe_target)
 			if user_settings._enumerated_host_platform == host_platform.switch:
-				imagemagick = env.Detect(['magick', 'convert'])
-				if not imagemagick:
-					raise SCons.Errors.UserError('Install ImageMagick (magick or convert) to build the Switch NRO icons.')
-				icon = env.Command(self.builddir.File(f'{self.target}-icon.jpg'),
-					env.File(os.path.join(self.srcdir, f'{self.target}.png')),
-					[[imagemagick, '$SOURCE', '-background', 'black', '-alpha', 'remove', '-alpha', 'off',
-						'-resize', '256x256', '-gravity', 'center', '-extent', '256x256', '-colorspace', 'sRGB',
-						'-interlace', 'none', '-strip', '-quality', '92', '$TARGET']])
+				# The Homebrew Menu needs a 256x256 baseline JPEG.
+				icon = env.File(os.path.join(self.srcdir, f'{self.target}-switch.jpg'))
 				version = user_settings.switch_nro_version or f'{self.VERSION_MAJOR}.{self.VERSION_MINOR}.{self.VERSION_MICRO}'
 				if len(version) > 15:
 					raise SCons.Errors.UserError(f'switch_nro_version {version!r} is longer than the 15 characters a NACP holds.')
 				nacp = env.Command(self.builddir.File(f'{self.target}.nacp'), [],
 					[['nacptool', '--create', f'{self.PROGRAM_NAME}', 'DXX-Rebirth/Cluster', version, '$TARGET']])
-				env.Command(self.builddir.File(f'{self.target}.nro'), [*exe_target, *nacp, *icon],
+				env.Command(self.builddir.File(f'{self.target}.nro'), [*exe_target, *nacp, icon],
 					[['elf2nro', '${SOURCES[0]}', '$TARGET', '--nacp=${SOURCES[1]}', '--icon=${SOURCES[2]}']])
 			ToolchainInformation.show_partial_environ(env, user_settings, SCons.Script.Main.progress_display, self.program_message_prefix, append_newline='')
 		if user_settings.register_install_target:

@@ -388,7 +388,7 @@ On Debian or Ubuntu with devkitPro installed, run these commands from the reposi
 
 ```sh
 sudo dkp-pacman -S --needed switch-dev switch-sdl2 switch-sdl2_image switch-sdl2_mixer switch-physfs switch-mesa
-sudo apt-get install scons python3 pkg-config imagemagick freepats
+sudo apt-get install scons python3 pkg-config freepats
 bash scripts/switch/build.sh
 bash scripts/switch/stage-sd.sh
 ```
