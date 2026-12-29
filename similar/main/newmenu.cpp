@@ -103,6 +103,10 @@ struct step_up
 };
 
 static grs_main_bitmap nm_background, nm_background1;
+/* The palette of nm_background1.  The game may replace gr_palette while the
+ * bitmap stays cached, such as when a level loads.
+ */
+static palette_array_t nm_background1_palette;
 static grs_subbitmap_ptr nm_background_sub;
 
 static void prepare_slider_text(std::array<char, NM_MAX_TEXT_LEN + 1> &text, const std::size_t offset, const std::size_t steps)
@@ -245,8 +249,9 @@ static void nm_draw_background1(grs_canvas &canvas, const menu_filename filename
 	{
 		if (nm_background1.bm_data == NULL)
 		{
-			pcx_read_bitmap_or_default(filename, nm_background1, gr_palette);
+			pcx_read_bitmap_or_default(filename, nm_background1, nm_background1_palette);
 		}
+		gr_palette = nm_background1_palette;
 		gr_palette_load( gr_palette );
 		show_fullscr(canvas, nm_background1);
 	}
