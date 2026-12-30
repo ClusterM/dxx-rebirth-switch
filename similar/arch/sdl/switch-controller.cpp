@@ -8,8 +8,6 @@
 #include "event.h"
 #include "joy.h"
 #include "gr.h"
-#include "newmenu.h"
-#include "text.h"
 #include "timer.h"
 #include "window.h"
 #include "endlevel.h"
@@ -57,20 +55,13 @@ constexpr unsigned accessory_styles = HidNpadStyleTag_NpadGc | HidNpadStyleTag_N
 	HidNpadStyleTag_NpadLagon | HidNpadStyleTag_NpadLager;
 struct connections
 {
-	unsigned connected{}, usable{}, single_joycons{};
+	unsigned connected{}, usable{};
 	bool operator==(const connections &) const = default;
 
 	std::optional<unsigned> sole_controller() const
 	{
 		if (connected == usable && std::has_single_bit(usable))
 			return std::countr_zero(usable);
-		return {};
-	}
-
-	std::optional<unsigned> sole_single_joycon() const
-	{
-		if (connected == single_joycons && std::has_single_bit(connected))
-			return std::countr_zero(connected);
 		return {};
 	}
 };
@@ -103,8 +94,6 @@ connections scan_controllers()
 			(style == HidNpadStyleTag_NpadHandheld && (!halves || halves == both)) ||
 			(style == HidNpadStyleTag_NpadJoyDual && halves == both))
 			result.usable |= bit;
-		else if (style & (HidNpadStyleTag_NpadJoyLeft | HidNpadStyleTag_NpadJoyRight))
-			result.single_joycons |= bit;
 	}
 	return result;
 }
@@ -391,9 +380,16 @@ static picker_result show_controller_picker()
 	arg.hdr.enable_permit_joy_dual = 1;
 	arg.hdr.enable_single_mode = appletGetOperationMode() == AppletOperationMode_Handheld;
 	arg.hdr.enable_identification_color = 0;
+	arg.enable_explain_text = 1;
+	strncpy(arg.explain_text[0], "Prepare for Descent!", sizeof(arg.explain_text[0]) - 1);
 
+	// The applet offers only the styles that the game supports at this moment.
+	// Single Joy-Con stay visible the rest of the time, so connecting one
+	// opens the applet.
+	hidSetSupportedNpadStyleSet(HidNpadStyleSet_NpadFullCtrl);
 	picker_result result;
-	result.status = hidLaShowControllerSupportForSystem(&result.info, &arg, false);
+	result.status = hidLaShowControllerSupport(&result.info, &arg);
+	hidSetSupportedNpadStyleSet(HidNpadStyleSet_NpadStandard);
 	return result;
 }
 
@@ -435,49 +431,12 @@ static void finish_picker()
 	threadClose(&picker_thread);
 }
 
-constexpr uint64_t stick_directions = HidNpadButton_StickLLeft | HidNpadButton_StickLUp |
-	HidNpadButton_StickLRight | HidNpadButton_StickLDown | HidNpadButton_StickRLeft |
-	HidNpadButton_StickRUp | HidNpadButton_StickRRight | HidNpadButton_StickRDown;
-struct unsupported_controller_warning;
-unsupported_controller_warning *warning_window{};
-
-// The system applet accepts a single Joy-Con, which the game cannot use.
-// Explain that before the applet opens when it is the only controller.
-struct unsupported_controller_warning final : passive_messagebox
-{
-	uint64_t ignore_until_release;
-
-	unsupported_controller_warning(const uint64_t held) :
-		passive_messagebox(menu_title{nullptr}, menu_subtitle{"This controller is not supported.\nPlease select another one."}, TXT_OK, grd_curscreen->sc_canvas),
-		ignore_until_release{held}
-	{
-		warning_window = this;
-	}
-
-	~unsupported_controller_warning() override
-	{
-		warning_window = nullptr;
-	}
-
-	// The game does not take input from this Joy-Con, so read it directly.
-	void poll()
-	{
-		window_select(*this);
-		const auto slot = scan_controllers().sole_single_joycon();
-		const auto held = slot ? padGetButtons(&pads[*slot]) & ~stick_directions : 0;
-		ignore_until_release &= held;
-		if (!slot || (held & ~ignore_until_release))
-			window_close(this);
-	}
-};
-
 struct controller_selection final : window
 {
 	// A modal window pauses single-player and keeps network games ticking.
 	// The system applet draws the entire controller selection UI.
 	std::optional<unsigned> confirmed_slot;
 	Uint64 check_at{}, confirm_until{};
-	bool warned{};
 
 	controller_selection() :
 		window(grd_curscreen->sc_canvas, 0, 0, 1, 1)
@@ -496,13 +455,6 @@ struct controller_selection final : window
 		confirm_until = 0;
 		if (picker.valid())
 			return;
-		if (const auto slot = devices.sole_single_joycon(); slot && !std::exchange(warned, true))
-		{
-			con_printf(CON_NORMAL, "Switch controller: single Joy-Con at Npad %u is not supported", npad_ids[*slot]);
-			window_create<unsupported_controller_warning>(padGetButtons(&pads[*slot]));
-			return;
-		}
-		warned = false;
 		con_printf(CON_NORMAL, "Switch controller: opening picker (connected %#x, usable %#x, applet type %d)",
 			devices.connected, devices.usable, appletGetAppletType());
 		if (const auto rc = start_picker(); R_FAILED(rc))
@@ -515,8 +467,6 @@ struct controller_selection final : window
 	window_event_result update()
 	{
 		using namespace std::chrono_literals;
-		if (warning_window)
-			return window_event_result::handled;
 		if (picker.valid())
 		{
 			if (picker.wait_for(0s) != std::future_status::ready)
@@ -571,8 +521,12 @@ struct controller_selection final : window
 
 void switch_init_controllers()
 {
-	// Single Joy-Con are never usable, but must be visible to warn about them.
+	// Single Joy-Con are never usable, but connecting one opens the applet.
 	padConfigureInput(8, HidNpadStyleSet_NpadStandard);
+	// This is about single Joy-Con only, but with the default vertical hold
+	// the controller applet exits at once with "style is not supported".
+	if (const auto rc = hidSetNpadJoyHoldType(HidNpadJoyHoldType_Horizontal); R_FAILED(rc))
+		con_printf(CON_NORMAL, "Switch controller: cannot set the Joy-Con hold type (%#x)", rc);
 	const auto rc = hidSetNpadHandheldActivationMode(HidNpadHandheldActivationMode_Dual);
 	if (R_FAILED(rc))
 		con_printf(CON_NORMAL, "Switch controller: cannot require both attached Joy-Con (%#x)", rc);
@@ -582,11 +536,6 @@ void switch_init_controllers()
 
 void switch_poll_controller()
 {
-	if (warning_window)
-	{
-		warning_window->poll();
-		return;
-	}
 	if (selection_window)
 	{
 		window_select(*selection_window);
