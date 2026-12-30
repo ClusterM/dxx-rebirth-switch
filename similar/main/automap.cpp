@@ -1530,6 +1530,9 @@ static void draw_automap(fvcobjptr &vcobjptr, automap &am, fix eye = 0)
 	if (am.pause_game)
 	{
 		FrameTime=am.t2-am.t1;
+#ifdef __SWITCH__
+		FrameTime = std::min<fix64>(am.t2 - am.t1, switch_max_frame_time);
+#endif
 		calc_d_tick();
 	}
 	am.t1 = am.t2;

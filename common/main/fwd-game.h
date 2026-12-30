@@ -52,6 +52,10 @@ constexpr std::integral_constant<unsigned, 1000> MAXIMUM_FPS{};
 // from mglobal.c
 using d_time_fix = std::chrono::duration<uint32_t, std::ratio<1, F1_0>>;
 extern fix FrameTime;           // time in seconds since last frame
+#ifdef __SWITCH__
+// The longest frame, for the time when the system suspends the game.
+constexpr fix switch_max_frame_time{F1_0 / 4};
+#endif
 extern fix64 GameTime64;            // time in game (sum of FrameTime)
 extern int d_tick_count; // increments according to DESIGNATED_GAME_FRAMETIME
 extern int d_tick_step;  // true once in interval of DESIGNATED_GAME_FRAMETIME

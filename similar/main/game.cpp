@@ -663,6 +663,13 @@ void calc_frame_time()
 	{
 		const auto timer_value = timer_update();
 		FrameTime = timer_value - last_timer_value;
+#ifdef __SWITCH__
+		/* The system suspends the game during sleep and in the HOME menu,
+		 * while the timer keeps running.  The controls are scaled by the time
+		 * of the previous frame, so a long frame would spin the ship.
+		 */
+		FrameTime = std::min<fix64>(timer_value - last_timer_value, switch_max_frame_time);
+#endif
 		if (FrameTime > 0 && timer_value - sync_timer_value >= bound)
 		{
 			last_timer_value = timer_value;
