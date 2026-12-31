@@ -195,11 +195,12 @@ Press **−** in flight to open the game menu. Besides **Save Game...**, **Load 
 - **Jukebox...** plays, pauses, and changes Jukebox tracks.
 - **Start Demo Recording** starts a demo. During recording, the entry changes to **Stop Demo Recording**.
 
-Descent II adds three entries:
+Descent II adds these entries:
 
 - **Guide-Bot...** sends the Guide-Bot to a goal or renames it.
 - **Windows...** sets the left and the right cockpit views.
 - **Drop Marker...** drops a marker. To type its label, press **+**.
+- **Drop Primary Weapon** and **Drop Secondary Weapon** drop the selected weapon.
 
 ### HD Rumble
 

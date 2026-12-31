@@ -862,6 +862,8 @@ enum class game_menu_action
 #ifdef __SWITCH__
 #if DXX_BUILD_DESCENT == 2
 	drop_marker,
+	drop_primary_weapon,
+	drop_secondary_weapon,
 	windows,
 	guidebot,
 #endif
@@ -966,6 +968,8 @@ static game_menu_action do_switch_game_menu(const bool allow_saveload)
 		{action::guidebot, "Guide-Bot..."},
 		{action::windows, "Windows..."},
 		{action::drop_marker, "Drop Marker..."},
+		{action::drop_primary_weapon, "Drop Primary Weapon"},
+		{action::drop_secondary_weapon, "Drop Secondary Weapon"},
 #endif
 		{action::cancel, nullptr},
 		{action::record_demo, Newdemo_state == ND_STATE_RECORDING ? "Stop Demo Recording" : "Start Demo Recording"},
@@ -1045,6 +1049,21 @@ static window_event_result HandleSystemKey(const int key, const d_event::source 
 						return HandleSystemKey(KEY_ALTED | KEY_F2, {});
 					case game_menu_action::load:
 						return HandleSystemKey(KEY_ALTED | KEY_F3, {});
+#if defined(__SWITCH__) && DXX_BUILD_DESCENT == 2
+					case game_menu_action::drop_primary_weapon:
+					case game_menu_action::drop_secondary_weapon:
+						// A multiplayer game goes on while the menu is open.
+						if (Player_dead_state == player_dead_state::no && Endlevel_sequence == endlevel_sequence::off)
+						{
+							auto &vmobjptr = LevelUniqueObjectState.Objects.vmptr;
+							auto &player_info = get_local_plrobj().ctype.player_info;
+							if (choice == game_menu_action::drop_primary_weapon)
+								DropCurrentWeapon(player_info);
+							else
+								DropSecondaryWeapon(player_info);
+						}
+						break;
+#endif
 					default:
 						break;
 				}
