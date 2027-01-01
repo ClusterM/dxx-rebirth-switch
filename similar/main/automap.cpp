@@ -1674,6 +1674,16 @@ static window_event_result automap_process_input(const d_event &event, automap &
 		}
 		return window_event_result::handled;
 	}
+#if DXX_BUILD_DESCENT == 1
+	/* Hold - and B to show the full map, as Alt+F does. */
+	if (cheats.enabled && switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_B) && switch_controller_take_minus_combo())
+	{
+		auto &vmobjptr = LevelUniqueObjectState.Objects.vmptr;
+		cheats.fullautomap = !cheats.fullautomap;
+		recompute_automap_segment_visibility(LevelUniqueAutomapState, get_local_plrobj(), am);
+		return window_event_result::handled;
+	}
+#endif
 	if (switch_controller_button_down(event, SDL_CONTROLLER_BUTTON_B) &&
 		!kconfig_joystick_button_moves(SDL_CONTROLLER_BUTTON_B))
 		return window_event_result::close;

@@ -854,6 +854,9 @@ static bool toggle_demo_recording()
 
 enum class game_menu_action
 {
+#ifdef __SWITCH__
+	enter_cheat = -2,
+#endif
 	cancel = -1,
 	abort,
 	options,
@@ -953,6 +956,48 @@ static void do_jukebox_menu()
 }
 #endif
 
+#if DXX_MAX_BUTTONS_PER_JOYSTICK
+static void switch_enter_cheat_code();
+
+// A secret button sequence for entering cheats without a keyboard.
+class switch_cheat_sequence
+{
+	static constexpr std::array<SDL_GameControllerButton, 10> buttons{{
+		SDL_CONTROLLER_BUTTON_DPAD_UP, SDL_CONTROLLER_BUTTON_DPAD_UP,
+		SDL_CONTROLLER_BUTTON_DPAD_DOWN, SDL_CONTROLLER_BUTTON_DPAD_DOWN,
+		SDL_CONTROLLER_BUTTON_DPAD_LEFT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT,
+		SDL_CONTROLLER_BUTTON_DPAD_LEFT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT,
+		SDL_CONTROLLER_BUTTON_B, SDL_CONTROLLER_BUTTON_A,
+	}};
+	std::size_t matched{};
+public:
+	/* Returns what the menu callback must return: 0 passes the event on, 1
+	 * hides it from the menu, and enter_cheat closes the menu.
+	 */
+	int handle(const d_event &event)
+	{
+		if (event.type != event_type::joystick_button_down || +(Game_mode & GM_MULTI))
+			return 0;
+		if (!switch_controller_button_down(event, buttons[matched]))
+		{
+			// The last presses can also begin a new sequence.
+			if (!switch_controller_button_down(event, buttons[0]))
+				matched = 0;
+			else if (matched != 2)
+				matched = 1;
+			return 0;
+		}
+		if (++matched == buttons.size())
+		{
+			matched = 0;
+			return static_cast<int>(game_menu_action::enter_cheat);
+		}
+		// B must not close the menu.
+		return matched == buttons.size() - 1;
+	}
+};
+#endif
+
 static game_menu_action do_switch_game_menu(const bool allow_saveload)
 {
 	using action = game_menu_action;
@@ -976,7 +1021,16 @@ static game_menu_action do_switch_game_menu(const bool allow_saveload)
 		{action::abort, "Abort Game"},
 	};
 	std::array<newmenu_item, std::size(entries)> items;
-	std::array<action, std::size(entries)> actions;
+	constexpr std::size_t maximum_count{std::size(entries)};
+	struct menu_state
+	{
+		std::array<action, maximum_count> actions;
+#if DXX_MAX_BUTTONS_PER_JOYSTICK
+		switch_cheat_sequence cheat_sequence;
+#endif
+	};
+	menu_state state;
+	auto &actions = state.actions;
 	unsigned count = 0;
 	for (const auto &[action_id, label] : entries)
 	{
@@ -989,10 +1043,14 @@ static game_menu_action do_switch_game_menu(const bool allow_saveload)
 		actions[count++] = action_id;
 	}
 
-	const auto on_select = +[](newmenu *, const d_event &event, const action *const actions) {
+	const auto on_event = +[](newmenu *, const d_event &event, menu_state *const state) {
+#if DXX_MAX_BUTTONS_PER_JOYSTICK
+		if (const auto result = state->cheat_sequence.handle(event))
+			return result;
+#endif
 		if (event.type != event_type::newmenu_selected)
 			return 0;
-		switch (actions[static_cast<const d_select_event &>(event).citem])
+		switch (state->actions[static_cast<const d_select_event &>(event).citem])
 		{
 			case action::abort:
 				return nm_messagebox_str(menu_title{nullptr}, nm_messagebox_tie(TXT_NO, TXT_YES), menu_subtitle{TXT_ABORT_GAME}) == 1 ? 0 : 1;
@@ -1016,7 +1074,9 @@ static game_menu_action do_switch_game_menu(const bool allow_saveload)
 				return 0;
 		}
 	};
-	const auto choice = newmenu_do2(menu_title{nullptr}, menu_subtitle{"Game Menu"}, std::ranges::subrange(items.data(), items.data() + count), on_select, static_cast<const action *>(actions.data()));
+	const auto choice = newmenu_do2(menu_title{nullptr}, menu_subtitle{"Game Menu"}, std::ranges::subrange(items.data(), items.data() + count), on_event, &state);
+	if (choice == static_cast<int>(action::enter_cheat))
+		return action::enter_cheat;
 	return choice < 0 ? action::cancel : actions[choice];
 }
 #endif
@@ -1049,6 +1109,11 @@ static window_event_result HandleSystemKey(const int key, const d_event::source 
 						return HandleSystemKey(KEY_ALTED | KEY_F2, {});
 					case game_menu_action::load:
 						return HandleSystemKey(KEY_ALTED | KEY_F3, {});
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+					case game_menu_action::enter_cheat:
+						switch_enter_cheat_code();
+						break;
+#endif
 #if defined(__SWITCH__) && DXX_BUILD_DESCENT == 2
 					case game_menu_action::drop_primary_weapon:
 					case game_menu_action::drop_secondary_weapon:
@@ -1959,7 +2024,7 @@ window_event_result levelwarp_menu::event_handler(const d_event &event)
 	}
 }
 
-static window_event_result FinalCheats(const d_level_shared_robot_info_state &LevelSharedRobotInfoState)
+static window_event_result FinalCheats(const d_level_shared_robot_info_state &LevelSharedRobotInfoState, const char ascii)
 {
 	auto &Objects = LevelUniqueObjectState.Objects;
 	auto &vmobjptr = Objects.vmptr;
@@ -1970,7 +2035,7 @@ static window_event_result FinalCheats(const d_level_shared_robot_info_state &Le
 
 	static std::array<char, cheat_code::CHEAT_MAX_LEN> cheat_buffer;
 	std::move(std::next(cheat_buffer.begin()), cheat_buffer.end(), cheat_buffer.begin());
-	cheat_buffer.back() = key_ascii();
+	cheat_buffer.back() = ascii;
 	int8_t game_cheats::*gotcha;
 	for (unsigned i = 0;; i++)
 	{
@@ -2248,6 +2313,21 @@ static window_event_result FinalCheats(const d_level_shared_robot_info_state &Le
 
 	return window_event_result::handled;
 }
+
+#if defined(__SWITCH__) && DXX_MAX_BUTTONS_PER_JOYSTICK
+static void switch_enter_cheat_code()
+{
+	std::array<char, cheat_code::CHEAT_MAX_LEN> text{};
+	std::array<newmenu_item, 1> items{{
+		newmenu_item::nm_item_input{text},
+	}};
+	if (newmenu_do2(menu_title{nullptr}, menu_subtitle{"Enter cheat code:"}, items, unused_newmenu_subfunction, unused_newmenu_userdata) < 0)
+		return;
+	for (const char c : std::span(text.data(), strlen(text.data())))
+		if (FinalCheats(LevelSharedRobotInfoState, c) != window_event_result::ignored)
+			break;
+}
+#endif
 
 // Internal Cheat Menu
 #ifndef RELEASE
@@ -2532,7 +2612,7 @@ window_event_result ReadControls(const d_level_shared_robot_info_state &LevelSha
 		}
 		else
 		{
-			window_event_result r = FinalCheats(LevelSharedRobotInfoState);
+			window_event_result r = FinalCheats(LevelSharedRobotInfoState, key_ascii());
 			if (r == window_event_result::ignored)
 				r = HandleSystemKey(key, event_key_get_source(event));
 			if (r == window_event_result::ignored)

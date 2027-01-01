@@ -202,6 +202,8 @@ Descent II adds these entries:
 - **Drop Marker...** drops a marker. To type its label, press **+**.
 - **Drop Primary Weapon** and **Drop Secondary Weapon** drop the selected weapon.
 
+Also, Konami Code.
+
 ### HD Rumble
 
 HD Rumble is on by default. To turn it off, open **Options → Controls** and turn off **HD Rumble** in **Nintendo Switch Features**.
