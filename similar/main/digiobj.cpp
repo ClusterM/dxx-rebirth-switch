@@ -200,13 +200,20 @@ static sound_effect digi_unxlat_sound(const sound_effect soundno)
 }
 
 /* The orientation of the listener's ears.  With VR head tracking, the
- * player camera turns with the head, so sounds are panned the same way.
+ * player camera turns with the head, so sounds are panned the same way,
+ * also in the rear view.
  */
 static vms_matrix listener_orientation(const object_base &viewer)
 {
 #if defined(__SWITCH__) && DXX_USE_OGL
 	if (const auto head_rotation{switch_head_tracking_view_rotation()})
-		return vm_matrix_x_matrix(viewer.orient, *head_rotation);
+	{
+		// As in render_frame: turn around first, then apply the head.
+		const auto orientation{Rear_view
+			? vm_matrix_x_matrix(viewer.orient, vm_angles_2_matrix(vms_angvec{0, 0, INT16_MAX}))
+			: viewer.orient};
+		return vm_matrix_x_matrix(orientation, *head_rotation);
+	}
 #endif
 	return viewer.orient;
 }

@@ -785,15 +785,9 @@ uint8_t BigWindowSwitch;
 #if defined(__SWITCH__) && DXX_USE_OGL
 const vms_matrix *switch_head_tracking_view_rotation()
 {
-	if (switch_vr_active() && Viewer == ConsoleObject && !Rear_view &&
+	if (switch_vr_active() && Viewer == ConsoleObject &&
 		Endlevel_sequence == endlevel_sequence::off && Player_dead_state == player_dead_state::no &&
-		Newdemo_state != ND_STATE_PLAYBACK
-#if DXX_BUILD_DESCENT == 2
-		// The guided missile view fills the screen and cannot look around.
-		&& !(PlayerCfg.GuidedInBigWindow &&
-			LevelUniqueObjectState.Guided_missile.get_player_active_guided_missile(LevelUniqueObjectState.Objects.vmptr, Player_num) != nullptr)
-#endif
-		)
+		Newdemo_state != ND_STATE_PLAYBACK)
 		return switch_head_tracking_pose();
 	return nullptr;
 }
@@ -848,6 +842,10 @@ void game_render_frame_mono(const d_robot_info_array &Robot_info, const control_
 {
 	int no_draw_hud{0};
 	const vms_matrix *head_rotation{};
+#if defined(__SWITCH__) && DXX_USE_OGL
+	// Read it before the guided missile view replaces the viewer.
+	head_rotation = switch_head_tracking_view_rotation();
+#endif
 
 	gr_set_current_canvas(Screen_3d_window);
 	{
@@ -873,7 +871,7 @@ void game_render_frame_mono(const d_robot_info_array &Robot_info, const control_
 		Viewer = gimobj;
 
 		window_rendered_data window;
-		render_game_view(Robot_info, canvas, window);
+		render_game_view(Robot_info, canvas, window, true, head_rotation);
 
 		wake_up_rendered_objects(*Viewer, window);
 #if defined(__SWITCH__) && DXX_USE_OGL
@@ -908,9 +906,6 @@ void game_render_frame_mono(const d_robot_info_array &Robot_info, const control_
 		}
 #endif
 		window_rendered_data window;
-#if defined(__SWITCH__) && DXX_USE_OGL
-		head_rotation = switch_head_tracking_view_rotation();
-#endif
 		render_game_view(Robot_info, canvas, window, !Rear_view && PlayerCfg.HudMode != HudType::Hidden, head_rotation);
 	}
 	}
